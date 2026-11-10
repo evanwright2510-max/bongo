@@ -1,69 +1,90 @@
-import Image from "next/image";
+import { GoogleButton } from "@/components/google-button";
+import { Wordmark } from "@/components/ui";
 
-export default function Home() {
+const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+export default async function Landing(props: PageProps<"/">) {
+  const sp = await props.searchParams;
+  const signinError = sp.error === "signin";
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col px-5 pb-10 pt-[max(1.25rem,env(safe-area-inset-top))]">
+      <Wordmark />
+
+      <section className="mt-10">
+        <h1 className="font-display text-[3.1rem] font-extrabold leading-[0.95] tracking-tight sm:text-6xl">
+          Study in beats, not all-nighters.
+        </h1>
+        <p className="mt-5 max-w-[34ch] text-lg leading-relaxed text-ink-soft">
+          Drop in your notes. Bongo turns them into 15-minute sessions where you explain it out loud and it tells you
+          exactly what you missed.
+        </p>
+      </section>
+
+      {/* The beat: six short sessions vs one cram night */}
+      <section className="sticker mt-8 p-4" aria-label="Six short sessions instead of one cram night">
+        <div className="flex items-end justify-between gap-1.5">
+          {WEEK.map((d, i) => (
+            <div key={d} className="flex flex-1 flex-col items-center gap-1.5">
+              <span
+                className="block aspect-square w-full max-w-11 rounded-full border-[2.5px] border-line"
+                style={{
+                  background: i % 2 ? "var(--pink)" : "var(--tang)",
+                  transform: `translateY(${i % 2 ? 0 : -6}px)`,
+                }}
+              />
+              <span className="text-xs font-bold text-ink-soft">{d}</span>
+            </div>
+          ))}
+          <div className="flex flex-col items-center gap-1.5">
+            <span className="grid h-11 place-items-center rounded-full border-[2.5px] border-line bg-ink px-2.5 font-display text-sm font-extrabold text-paper">
+              Exam
+            </span>
+            <span className="text-xs font-bold text-ink-soft">Sun</span>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+        <p className="mt-3 text-sm text-ink-soft">
+          Six 15-minute sessions beat one six-hour cram, and Bongo schedules them for you.
+        </p>
+      </section>
+
+      <section className="mt-8">
+        <GoogleButton />
+        {signinError && (
+          <p className="mt-2 text-sm font-bold">That sign-in didn&apos;t go through. Try again.</p>
+        )}
+        <p className="mt-3 text-sm text-ink-soft">Free for students.</p>
+      </section>
+
+      <section className="mt-12">
+        <h2 className="font-display text-2xl font-extrabold">How a session goes</h2>
+        <ol className="mt-4 space-y-3">
+          {[
+            ["Add your notes", "Slides, a PDF, pasted notes, photos of your notebook, or a lecture recording."],
+            ["Explain it out loud", "Bongo asks you to teach a concept. You talk, it listens."],
+            ["Bongo fills the gaps", "It tells you what you nailed and what you missed, teaches only the missing part, then has you explain it again."],
+            ["It comes back at the right time", "Shaky concepts return tomorrow. Strong ones come back right before the exam."],
+          ].map(([t, d], i) => (
+            <li key={t} className="flex gap-3">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border-[2.5px] border-line bg-card font-display font-extrabold">
+                {i + 1}
+              </span>
+              <div>
+                <h3 className="font-display text-lg font-extrabold leading-tight">{t}</h3>
+                <p className="text-ink-soft">{d}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section className="mt-10 rounded-[20px] border-[2.5px] border-line bg-grape p-5 text-white">
+        <h2 className="font-display text-xl font-extrabold">Math and problem classes too</h2>
+        <p className="mt-1 opacity-90">
+          For calc, physics, or chem calculations, Bongo writes fresh practice problems. Type your answer or snap a
+          photo of your work and it finds the step that went wrong.
+        </p>
+      </section>
+    </main>
   );
 }
