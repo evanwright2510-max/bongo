@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   title: "Bongo",
   description: "Turn your notes into short voice study sessions. Explain it out loud, Bongo fills the gaps.",
   appleWebApp: { capable: true, title: "Bongo", statusBarStyle: "default" },
-  icons: { icon: "/icon-192.png", apple: "/apple-touch-icon.png" },
+  icons: { icon: "/api/icon?size=192", apple: "/api/icon?size=180" },
 };
 
 export const viewport: Viewport = {
