@@ -7,7 +7,7 @@ Progress: test-score tracker, 11 badges, and a global leaderboard ranked by a Bo
 ## Stack
 - Next.js 16 (App Router) on Vercel
 - Supabase: Google auth, Postgres with RLS, private `uploads` bucket (files are deleted after reading)
-- Google Gemini: `gemini-2.5-flash-lite` for grading/quizzes/lessons, `gemini-2.5-flash` for reading material and math (override with `GEMINI_MODEL_FAST` / `GEMINI_MODEL_SMART`)
+- Google Gemini: `gemini-3.5-flash-lite` for grading/quizzes/lessons, `gemini-3.8-flash` for reading material and math (override with `GEMINI_MODEL_FAST` / `GEMINI_MODEL_SMART`)
 - Voice uses the phone's built-in speech recognition and text-to-speech (free). Fallback: record + Gemini transcription.
 - Web push (PWA) for morning "concepts due" and evening streak-saver, via two daily Vercel crons.
 

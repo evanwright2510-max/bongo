@@ -3,12 +3,13 @@ import "server-only";
 /**
  * Minimal Gemini REST client. No SDK, so nothing breaks when SDK versions change.
  * Two model tiers keep costs low:
- *  - FAST  (default gemini-2.5-flash-lite): grading explanations, quiz questions, lessons
- *  - SMART (default gemini-2.5-flash): reading notes/lectures, math problems
+ *  - FAST  (default gemini-3.5-flash-lite): grading explanations, quiz questions, lessons
+ *  - SMART (default gemini-3.8-flash): reading notes/lectures, math problems
+ * Google closed the 2.5 models to new API users, so these are the current replacements.
  */
 const BASE = "https://generativelanguage.googleapis.com";
-export const FAST = process.env.GEMINI_MODEL_FAST || "gemini-2.5-flash-lite";
-export const SMART = process.env.GEMINI_MODEL_SMART || "gemini-2.5-flash";
+export const FAST = process.env.GEMINI_MODEL_FAST || "gemini-3.5-flash-lite";
+export const SMART = process.env.GEMINI_MODEL_SMART || "gemini-3.8-flash";
 
 export const INLINE_LIMIT = 14 * 1024 * 1024; // above this, use the Files API
 
@@ -33,7 +34,11 @@ export async function generateJSON<T>(model: string, parts: Part[], temperature 
         headers: { "content-type": "application/json", "x-goog-api-key": key() },
         body: JSON.stringify({
           contents: [{ role: "user", parts }],
-          generationConfig: { responseMimeType: "application/json", temperature },
+          // Gemini 3.x ignores temperature; only send it to older models (e.g. when overridden by env).
+          generationConfig: {
+            responseMimeType: "application/json",
+            ...(model.startsWith("gemini-2") ? { temperature } : {}),
+          },
         }),
       });
       if (!res.ok) {
