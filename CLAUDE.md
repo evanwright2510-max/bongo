@@ -9,7 +9,9 @@ Pre-med students in gen chem, orgo, and bio. Inputs are lecture slide PDFs and p
 
 ## How it works today
 - `src/app/add` uploads material → `api/materials` extracts concepts or problem types with Gemini (`lib/prompts.ts`).
-- `src/app/study` runs the loop: explain (voice or typing) → `api/turn` grades → mini-lesson on gaps → explain again. Problem classes get generated practice problems, answered by typing or a photo of work.
+- `src/app/study` runs the loop: explain (voice or typing) → `api/turn` grades → mini-lesson on gaps → explain again.
+- Problem classes are a quiet practice set (no voice, no drum): a generated problem → typed answer or photo of work → score, fix, final answer, and worked solution from one grading call → next problem.
+- Math is LaTeX everywhere it's shown: prompts ask for `$...$` / `$$...$$` (see `MATH_RULES` in `lib/prompts.ts`), `parseModelJSON` in `lib/gemini.ts` repairs badly escaped backslashes, and `components/math-text.tsx` renders it with KaTeX. Anything read aloud must stay plain words, no LaTeX.
 - `lib/srs.ts` schedules reviews (SM-2 style) and never schedules past the day before the exam. `buildPlan` makes daily sessions that grow as the exam gets closer.
 - Exams whose date has passed drop out of the due queue (that's the "archive after exam" behavior).
 - Progress: test scores, badges, streaks, leaderboard, Bongo score (`refresh_profile` RPC).

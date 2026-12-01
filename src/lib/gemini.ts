@@ -83,7 +83,7 @@ export async function generateJSON<T>(model: string, parts: Part[], temperature 
         const json = await res.json();
         const text: string =
           json?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("") ?? "";
-        return JSON.parse(stripFences(text)) as T;
+        return parseModelJSON<T>(text);
       } catch (e) {
         lastErr = e; // malformed JSON: ask again
       }
@@ -95,6 +95,42 @@ export async function generateJSON<T>(model: string, parts: Part[], temperature 
 
 function stripFences(s: string) {
   return s.trim().replace(/^```(?:json)?\s*/i, "").replace(/```$/, "").trim();
+}
+
+/**
+ * Parses model JSON that may contain LaTeX. Models sometimes write "\frac" with one backslash:
+ * invalid escapes like \s or \l are doubled before parsing, and escapes that parse as control
+ * characters inside $...$ math (\f in \frac, \t in \theta, \b in \beta, \r in \right, \n in \neq)
+ * are turned back into LaTeX commands.
+ */
+export function parseModelJSON<T>(raw: string): T {
+  const text = stripFences(raw);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    parsed = JSON.parse(text.replace(/\\(?!["\\/bfnrt]|u[0-9a-fA-F]{4})/g, "\\\\"));
+  }
+  return fixMath(parsed) as T;
+}
+
+const CONTROL_TO_LATEX: Record<string, string> = { "\f": "\\f", "\t": "\\t", "\b": "\\b", "\r": "\\r", "\n": "\\n", "\v": "\\v" };
+
+function repairMathSpan(span: string) {
+  // Inside math, a control character followed by a letter is a LaTeX command that lost its backslash.
+  // Display math ($$...$$) can hold real line breaks, so newlines are only repaired in inline math.
+  const chars = span.startsWith("$$") ? /[\f\t\b\r\v](?=[a-zA-Z])/g : /[\f\t\b\r\n\v](?=[a-zA-Z])/g;
+  return span.replace(chars, (c) => CONTROL_TO_LATEX[c] ?? c);
+}
+
+function fixMath(v: unknown): unknown {
+  if (typeof v === "string") {
+    if (!v.includes("$") && !/[\f\b\v]/.test(v)) return v;
+    return v.replace(/\$\$[\s\S]+?\$\$|\$[^$]+?\$/g, repairMathSpan).replace(/[\f\b\v](?=[a-zA-Z])/g, (c) => CONTROL_TO_LATEX[c] ?? c);
+  }
+  if (Array.isArray(v)) return v.map(fixMath);
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fixMath(x)]));
+  return v;
 }
 
 /**

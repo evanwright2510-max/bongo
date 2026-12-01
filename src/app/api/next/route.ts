@@ -34,10 +34,12 @@ export async function POST(req: Request) {
 
     if (kind === "problems") {
       await spend(userId, "ai_calls");
-      const p = await generateJSON<{ problem: string; spoken: string }>(SMART, [
+      const p = await generateJSON<{ problem: string }>(SMART, [
         { text: problemPrompt(concept as unknown as Concept, gaps) },
       ], 0.8);
-      return Response.json({ mode: "problem", prompt: p.problem, spoken: p.spoken || p.problem, kind });
+      if (!p.problem?.trim()) throw new HttpError(502, "Bongo couldn't write a problem. Tap Skip or try again.");
+      // Practice problems are on-screen only (no voice), so there's nothing to speak.
+      return Response.json({ mode: "problem", prompt: p.problem, spoken: "", kind });
     }
 
     const lastMode = recent?.find((a) => a.mode !== "reexplain")?.mode;

@@ -36,6 +36,7 @@ export type ConceptRow = {
   due_at: string;
   importance: number;
   exam_id: string | null;
+  exams?: { exam_date: string; kind: "concepts" | "problems" } | null;
 };
 
 export function localToday(tz?: string) {
@@ -77,7 +78,7 @@ export async function getDueQueue(examId?: string | null, limit = 8): Promise<Co
   const sb = supabaseBrowser();
   let q = sb
     .from("concepts")
-    .select("id,title,summary,strength,review_count,due_at,importance,exam_id,exams!inner(exam_date)")
+    .select("id,title,summary,strength,review_count,due_at,importance,exam_id,exams!inner(exam_date,kind)")
     .lte("due_at", new Date().toISOString())
     .gte("exams.exam_date", localToday())
     .order("strength", { ascending: true })
