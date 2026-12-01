@@ -1,5 +1,5 @@
 import { errorResponse, HttpError, requireUserId, spend, supabaseAdmin } from "@/lib/supabase/server";
-import { bytesToPart, generateJSON, SMART, type Part } from "@/lib/gemini";
+import { bytesToPart, generateJSON, INLINE_LIMIT, SMART, type Part } from "@/lib/gemini";
 import { extractPrompt, type ExamKind, type ExtractedConcept } from "@/lib/prompts";
 import { buildPlan } from "@/lib/srs";
 
@@ -97,19 +97,24 @@ export async function POST(req: Request) {
     if (body.inputKind === "text") {
       parts.push({ text: extractPrompt(kind, "text", courseName, body.text!.slice(0, MAX_TEXT)) });
     } else {
-      parts.push({ text: extractPrompt(kind, body.inputKind, courseName) });
+      parts.push({ text: extractPrompt(kind, body.inputKind, courseName, undefined, paths.length) });
+      // Inline parts share one request, so keep their total under the inline limit; the rest go through the Files API.
+      let inlineBytes = 0;
       for (let i = 0; i < paths.length; i++) {
         const { data: blob, error } = await admin.storage.from("uploads").download(paths[i]);
         if (error || !blob) throw new Error("Couldn't read the uploaded file.");
         const mime = body.mimeTypes?.[i] || blob.type || "application/octet-stream";
-        const { part, cleanup } = await bytesToPart(await blob.arrayBuffer(), normalizeMime(mime), paths[i]);
+        const bytes = await blob.arrayBuffer();
+        const allowInline = inlineBytes + bytes.byteLength <= INLINE_LIMIT;
+        if (allowInline) inlineBytes += bytes.byteLength;
+        const { part, cleanup } = await bytesToPart(bytes, normalizeMime(mime), paths[i], allowInline);
         parts.push(part);
         cleanups.push(cleanup);
       }
     }
 
     const result = await generateJSON<{ concepts: ExtractedConcept[] }>(SMART, parts, 0.2);
-    const concepts = (result.concepts ?? []).filter((c) => c?.title && c?.summary).slice(0, 40);
+    const concepts = (result.concepts ?? []).filter((c) => c?.title && c?.summary).slice(0, paths.length > 1 ? 60 : 40);
     if (concepts.length === 0) {
       throw new HttpError(422, "Bongo couldn't find study material in that. Try clearer notes or a different file.");
     }
@@ -158,8 +163,7 @@ export async function POST(req: Request) {
 }
 
 function defaultTitle(kind: string) {
-  return { pdf: "Slides", text: "Pasted notes", image: "Photos of notes", audio: "Lecture recording" }[kind] ?? "Notes";
-}
+  return { pdf: "Slides", text: "Pasted notes", image: "Photos of notes", audio: "Lecture recording" }[kind] ?? "Notes";}
 
 function normalizeMime(m: string) {
   // Browsers record lectures as webm/mp4 containers; Gemini wants the audio type.

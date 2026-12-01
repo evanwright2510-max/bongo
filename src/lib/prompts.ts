@@ -37,8 +37,11 @@ const MATERIAL_LABEL: Record<string, string> = {
   text: "the notes below",
 };
 
-export function extractPrompt(kind: ExamKind, material: string, courseName: string, notes?: string) {
-  const source = MATERIAL_LABEL[material] ?? "the material";
+export function extractPrompt(kind: ExamKind, material: string, courseName: string, notes?: string, fileCount = 1) {
+  const source =
+    material === "pdf" && fileCount > 1
+      ? `the ${fileCount} attached PDFs (lecture slides or notes). Cover all of them, and merge topics that repeat across files into one item`
+      : MATERIAL_LABEL[material] ?? "the material";
   const shape = `{"concepts": [{"title": "", "summary": "", "key_points": [], "misconceptions": [], "source_excerpt": "", "importance": 2}]}`;
   const notesBlock = notes ? `\n\nNOTES:\n"""\n${notes}\n"""` : "";
 
@@ -49,7 +52,7 @@ Read ${source} and list the distinct TYPES of problems a student must be able to
 
 Rules:
 - One item = one problem type (e.g. "Related rates with a filling cone", "Limiting reagent from masses").
-- Aim for 5–15 problem types.
+- Aim for ${fileCount > 1 ? "5–25" : "5–15"} problem types.
 - summary: what this type of problem asks and when to use the method.
 - key_points: the 2–6 solution steps a correct solution must show, in order.
 - misconceptions: 0–3 common mistakes students make on this type.
@@ -67,7 +70,7 @@ Read ${source} and break it into the distinct concepts a student must understand
 
 Rules:
 - One concept = one idea a student could explain in about a minute (e.g. "Glycolysis: net ATP yield", not "Metabolism").
-- Aim for 8–25 concepts depending on how much material there is.
+- Aim for ${fileCount > 1 ? "8–50" : "8–25"} concepts depending on how much material there is.
 - key_points: 2–6 specific, checkable facts or steps a correct explanation must include. Use the material's own terms.
 - misconceptions: 0–3 common mistakes students make about this concept.
 - source_excerpt: a short excerpt (under 40 words) from the material where this concept appears.
