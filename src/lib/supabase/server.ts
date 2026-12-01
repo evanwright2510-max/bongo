@@ -50,7 +50,7 @@ export async function requireUserId(): Promise<string> {
   return data.user.id;
 }
 
-export const LIMITS = { uploads: 5, ai_calls: 150 } as const;
+export const LIMITS = { uploads: 20, ai_calls: 150 } as const;
 
 /** Counts one unit of usage against today's cap. Throws 429 when the cap is hit. */
 export async function spend(userId: string, kind: keyof typeof LIMITS) {

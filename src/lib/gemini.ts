@@ -10,7 +10,7 @@ const BASE = "https://generativelanguage.googleapis.com";
 export const FAST = process.env.GEMINI_MODEL_FAST || "gemini-2.5-flash-lite";
 export const SMART = process.env.GEMINI_MODEL_SMART || "gemini-2.5-flash";
 
-const INLINE_LIMIT = 14 * 1024 * 1024; // above this, use the Files API
+export const INLINE_LIMIT = 14 * 1024 * 1024; // above this, use the Files API
 
 export type Part =
   | { text: string }
@@ -60,13 +60,17 @@ function stripFences(s: string) {
   return s.trim().replace(/^```(?:json)?\s*/i, "").replace(/```$/, "").trim();
 }
 
-/** Turns raw bytes into a Gemini part, uploading through the Files API when large. */
+/**
+ * Turns raw bytes into a Gemini part, uploading through the Files API when large.
+ * Pass allowInline=false when other inline parts would push the request past Gemini's size limit.
+ */
 export async function bytesToPart(
   bytes: ArrayBuffer,
   mimeType: string,
-  name: string
+  name: string,
+  allowInline = true
 ): Promise<{ part: Part; cleanup: () => Promise<void> }> {
-  if (bytes.byteLength <= INLINE_LIMIT) {
+  if (allowInline && bytes.byteLength <= INLINE_LIMIT) {
     return {
       part: { inline_data: { mime_type: mimeType, data: Buffer.from(bytes).toString("base64") } },
       cleanup: async () => {},

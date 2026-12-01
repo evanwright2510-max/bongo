@@ -12,13 +12,15 @@ type ExamOpt = { id: string; title: string; exam_date: string; course_id: string
 type Input = "pdf" | "text" | "image" | "audio";
 
 const INPUTS: { id: Input; label: string; hint: string }[] = [
-  { id: "pdf", label: "Slides or PDF", hint: "Export PowerPoint or Google Slides as PDF first." },
+  { id: "pdf", label: "Slides or PDF", hint: "Up to 20 PDFs at once. Export PowerPoint or Google Slides as PDF first." },
   { id: "text", label: "Paste notes", hint: "From Notion, Google Docs, anywhere." },
   { id: "image", label: "Photos", hint: "Up to 10 pages of your notebook or a whiteboard." },
   { id: "audio", label: "Lecture", hint: "Record in class or upload an audio file, up to about 90 minutes." },
 ];
 
 const MAX_PDF = 50 * 1024 * 1024;
+const MAX_PDFS = 20;
+const MAX_PDF_TOTAL = 400 * 1024 * 1024;
 const MAX_AUDIO = 100 * 1024 * 1024;
 
 export default function AddNotes() {
@@ -72,12 +74,15 @@ export default function AddNotes() {
       if (!auth.user) throw new Error("Sign in again to keep going.");
 
       let blobs: Blob[] = [];
-      if (input === "pdf") blobs = files.slice(0, 1);
+      if (input === "pdf") blobs = files.slice(0, MAX_PDFS);
       if (input === "image") blobs = await Promise.all(files.slice(0, 10).map((f) => shrinkImage(f)));
       if (input === "audio") blobs = recording ? [recording] : files.slice(0, 1);
 
+      if (input === "pdf" && blobs.reduce((n, b) => n + b.size, 0) > MAX_PDF_TOTAL) {
+        throw new Error("Those PDFs add up to over 400 MB. Add fewer at a time.");
+      }
       for (const b of blobs) {
-        if (input === "pdf" && b.size > MAX_PDF) throw new Error("That PDF is over 50 MB. Split it into parts.");
+        if (input === "pdf" && b.size > MAX_PDF) throw new Error("One of those PDFs is over 50 MB. Split it into parts.");
         if (input === "audio" && b.size > MAX_AUDIO) throw new Error("That recording is over 100 MB. Trim it or split it.");
       }
 
@@ -257,10 +262,17 @@ export default function AddNotes() {
               />
             )}
             {input === "pdf" && (
-              <FilePick accept="application/pdf" files={files} onChange={setFiles} label="Choose a PDF" />
+              <FilePick
+                accept="application/pdf"
+                multiple
+                max={MAX_PDFS}
+                files={files}
+                onChange={setFiles}
+                label="Choose PDFs"
+              />
             )}
             {input === "image" && (
-              <FilePick accept="image/*" multiple files={files} onChange={setFiles} label="Take or choose photos" />
+              <FilePick accept="image/*" multiple max={10} files={files} onChange={setFiles} label="Take or choose photos" />
             )}
             {input === "audio" && (
               <div className="space-y-3">
@@ -297,17 +309,29 @@ export default function AddNotes() {
 function FilePick({
   accept,
   multiple,
+  max = 1,
   files,
   onChange,
   label,
 }: {
   accept: string;
   multiple?: boolean;
+  max?: number;
   files: File[];
   onChange: (f: File[]) => void;
   label: string;
 }) {
   const ref = useRef<HTMLInputElement>(null);
+  const full = files.length >= max;
+
+  function add(picked: File[]) {
+    if (!multiple) return onChange(picked.slice(0, 1));
+    // Keep earlier picks so files can be added a few at a time; skip duplicates.
+    const seen = new Set(files.map((f) => f.name + f.size));
+    const merged = [...files, ...picked.filter((f) => !seen.has(f.name + f.size))];
+    onChange(merged.slice(0, max));
+  }
+
   return (
     <div>
       <input
@@ -316,19 +340,35 @@ function FilePick({
         className="sr-only"
         accept={accept}
         multiple={multiple}
-        onChange={(e) => onChange(Array.from(e.target.files ?? []))}
+        onChange={(e) => {
+          add(Array.from(e.target.files ?? []));
+          e.target.value = ""; // lets the same file be picked again after removing it
+        }}
       />
-      <button type="button" className="btn btn-plain w-full" onClick={() => ref.current?.click()}>
-        {files.length ? `${files.length} file${files.length > 1 ? "s" : ""} chosen. Change` : label}
-      </button>
       {files.length > 0 && (
-        <ul className="mt-2 space-y-1 text-sm text-ink-soft">
-          {files.slice(0, 10).map((f) => (
-            <li key={f.name + f.size} className="truncate">
-              {f.name} ({(f.size / 1024 / 1024).toFixed(1)} MB)
+        <ul className="mb-2 space-y-2">
+          {files.map((f, i) => (
+            <li key={f.name + f.size} className="sticker flex items-center gap-3 px-3 py-2 text-sm">
+              <span className="min-w-0 flex-1 truncate font-bold">{f.name}</span>
+              <span className="shrink-0 text-ink-soft">{(f.size / 1024 / 1024).toFixed(1)} MB</span>
+              <button
+                type="button"
+                className="shrink-0 px-1 font-bold underline"
+                onClick={() => onChange(files.filter((_, j) => j !== i))}
+                aria-label={`Remove ${f.name}`}
+              >
+                Remove
+              </button>
             </li>
           ))}
         </ul>
+      )}
+      {!full ? (
+        <button type="button" className="btn btn-plain w-full" onClick={() => ref.current?.click()}>
+          {files.length && multiple ? "Add more" : files.length ? "Change file" : label}
+        </button>
+      ) : (
+        multiple && <p className="text-sm text-ink-soft">That&apos;s the max of {max} for one upload.</p>
       )}
     </div>
   );
