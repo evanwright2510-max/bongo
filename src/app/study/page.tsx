@@ -18,6 +18,7 @@ type Msg = {
   score?: number;
   kind?: "lesson" | "prompt" | "feedback";
   answer?: string; // practice problems: final answer (LaTeX)
+  image?: string; // object URL of a photo of their work
   solution?: string; // practice problems: worked solution (LaTeX)
   problem?: boolean;
 };
@@ -162,13 +163,18 @@ function Study() {
     }
   }
 
-  async function submit(text: string) {
+  /** Grades a response. Pass a photo to send it right away (the one-tap camera flow). */
+  async function submit(text: string, photoNow?: Blob) {
     if (!concept) return;
-    setMsgs((m) => [...m, { who: "me", text: text || "(photo of my work)" }]);
+    const pic = photoNow ?? photo;
+    const image = pic ? URL.createObjectURL(pic) : undefined;
+    setMsgs((m) => [...m, { who: "me", text: text || (pic ? "" : "(no answer)"), image }]);
     setPhase("grading");
     setDraft("");
+    setError("");
     try {
-      const imageBase64 = photo ? await blobToBase64(await shrinkImage(photo, 1600, 0.8)) : undefined;
+      // 2000px keeps handwriting legible for grading while staying a few hundred KB
+      const imageBase64 = pic ? await blobToBase64(await shrinkImage(pic, 2000, 0.85)) : undefined;
       const r = await api<TurnResult>("/api/turn", { conceptId: concept.id, mode, prompt, response: text, imageBase64 });
       setPhoto(null);
       setProfile(r.profile);
@@ -258,8 +264,8 @@ function Study() {
           </p>
           <h1 className="mt-1 font-display text-4xl font-extrabold leading-tight">Pencil out. Let&apos;s go.</h1>
           <p className="mt-3 max-w-[32ch] text-ink-soft">
-            Bongo gives you a problem. Work it out, then type your answer or snap a photo of your work. You get the
-            full solution after each one.
+            Bongo gives you a problem. Work it out on paper, then tap once to take a photo of your work (or type it). You
+            get the full solution after each one.
           </p>
           <button onClick={begin} className="btn btn-tang mt-10 px-10 py-4 text-xl">
             Start
@@ -397,7 +403,11 @@ function Study() {
           {msgs.map((m, i) =>
             m.who === "me" ? (
               <div key={i} className="ml-10 rounded-[18px] rounded-br-md border-[2.5px] border-line bg-grape px-4 py-3 text-white">
-                <MathText text={m.text} />
+                {m.image && (
+                  // eslint-disable-next-line @next/next/no-img-element -- local object URL of the student's photo
+                  <img src={m.image} alt="Photo of my work" className="mb-2 max-h-64 w-full rounded-xl border-2 border-line object-contain bg-white" />
+                )}
+                {m.text ? <MathText text={m.text} /> : m.image ? null : <p>(no answer)</p>}
               </div>
             ) : m.problem && m.kind === "prompt" ? (
               <div key={i} className="sticker p-5">
@@ -456,9 +466,9 @@ function Study() {
           draft={draft}
           setDraft={setDraft}
           photo={photo}
-          setPhoto={setPhoto}
           answerBox={answerBox}
           onCheck={() => submit(draft.trim())}
+          onPhoto={(pic) => submit(draft.trim(), pic)}
           onNext={goNext}
           isLast={!!queue && index >= queue.length - 1}
         />
@@ -568,9 +578,9 @@ function ProblemDock({
   draft,
   setDraft,
   photo,
-  setPhoto,
   answerBox,
   onCheck,
+  onPhoto,
   onNext,
   isLast,
 }: {
@@ -578,13 +588,20 @@ function ProblemDock({
   draft: string;
   setDraft: (v: string) => void;
   photo: Blob | null;
-  setPhoto: (b: Blob | null) => void;
   answerBox: React.RefObject<HTMLTextAreaElement | null>;
   onCheck: () => void;
+  onPhoto: (pic: Blob) => void;
   onNext: () => void;
   isLast: boolean;
 }) {
-  const photoInput = useRef<HTMLInputElement>(null);
+  const cameraInput = useRef<HTMLInputElement>(null);
+  const libraryInput = useRef<HTMLInputElement>(null);
+
+  function picked(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // so the same photo can be picked again
+    if (file) onPhoto(file);
+  }
 
   function insert(snippet: string) {
     const el = answerBox.current;
@@ -619,6 +636,27 @@ function ProblemDock({
           </div>
         ) : phase === "ready" || phase === "grading" ? (
           <div>
+            {/* One tap: open the camera, take the photo, it's sent for grading right away. */}
+            <input ref={cameraInput} type="file" accept="image/*" capture="environment" className="sr-only" onChange={picked} />
+            <input ref={libraryInput} type="file" accept="image/*" className="sr-only" onChange={picked} />
+            <button
+              className="btn btn-tang w-full py-3 text-lg"
+              onClick={() => cameraInput.current?.click()}
+              disabled={phase === "grading"}
+            >
+              {phase === "grading" ? "Checking your work…" : "Take a photo of my work"}
+            </button>
+            <div className="mb-3 mt-1.5 flex justify-center gap-1 text-sm text-ink-soft">
+              <span>Already took one?</span>
+              <button
+                className="font-bold underline"
+                onClick={() => libraryInput.current?.click()}
+                disabled={phase === "grading"}
+              >
+                Choose from photos
+              </button>
+            </div>
+            <p className="mb-1.5 text-xs font-bold text-ink-soft">Or type it</p>
             <div className="-mx-1 mb-2 flex gap-1.5 overflow-x-auto px-1 pb-1" role="toolbar" aria-label="Math symbols">
               {SYMBOLS.map(([label, snippet]) => (
                 <button
@@ -635,8 +673,8 @@ function ProblemDock({
             </div>
             <textarea
               ref={answerBox}
-              className="field min-h-24"
-              placeholder="Your answer and steps. Tap a symbol for math, or snap a photo of your work."
+              className="field min-h-20"
+              placeholder="Your answer and steps. Tap a symbol for math."
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               aria-label="Your answer"
@@ -652,22 +690,7 @@ function ProblemDock({
               </div>
             )}
             <div className="mt-2 flex items-center gap-2">
-              <input
-                ref={photoInput}
-                type="file"
-                accept="image/*"
-                capture="environment"
-                className="sr-only"
-                onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
-              />
-              <button
-                className="btn btn-plain px-4 py-2 text-sm"
-                onClick={() => (photo ? setPhoto(null) : photoInput.current?.click())}
-                disabled={phase === "grading"}
-              >
-                {photo ? "Remove photo" : "Snap my work"}
-              </button>
-              <button className="px-2 text-sm font-bold text-ink-soft" onClick={onNext} disabled={phase === "grading"}>
+              <button className="px-1 text-sm font-bold text-ink-soft" onClick={onNext} disabled={phase === "grading"}>
                 Skip
               </button>
               <button
@@ -675,7 +698,7 @@ function ProblemDock({
                 disabled={phase === "grading" || (!draft.trim() && !photo)}
                 onClick={onCheck}
               >
-                {phase === "grading" ? "Checking…" : "Check my work"}
+                {phase === "grading" ? "Checking…" : "Check typed answer"}
               </button>
             </div>
           </div>
