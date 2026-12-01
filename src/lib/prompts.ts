@@ -5,7 +5,8 @@
  *   3. QUIZ        spaced repetition questions aimed at past gaps
  *   4. DIAGNOSE    grade the explanation/answer
  *   5. DIG DEEPER  mini-lesson on exactly what was missed -> explain again
- * Problem-based classes swap EXPLAIN/QUIZ for generated practice problems.
+ * Problem-based classes swap EXPLAIN/QUIZ for generated practice problems: a quiet, on-screen
+ * loop (no voice) where the grade comes back with a worked solution, all math in LaTeX.
  */
 
 export type ExamKind = "concepts" | "problems";
@@ -28,7 +29,17 @@ export type Grade = {
   incorrect: string[];
   feedback: string;
   follow_up_question: string;
+  correct_answer?: string; // problems only, LaTeX
+  solution?: string; // problems only: worked solution, LaTeX
 };
+
+/** Shared rules for anything shown on screen with math (problems, feedback, solutions). */
+const MATH_RULES = `Math formatting (this text is shown on screen, not read aloud):
+- Write ALL math in LaTeX: inline as $...$, and longer equations on their own line as $$...$$.
+- Examples: $x^{2}$, $\\frac{3}{4}$, $\\sqrt{x+1}$, $\\int_{0}^{1} x\\,dx$, $\\sum_{n=1}^{\\infty} \\frac{1}{n^{2}}$, $\\lim_{x \\to 0}$, $5.0\\ \\text{m/s}^{2}$.
+- Never write math as plain text like x^2, sqrt(x), or 1/(n^2+1). Never use Unicode math symbols instead of LaTeX.
+- Words go outside the dollar signs. Don't put whole sentences inside math.
+- Inside JSON strings every backslash must be doubled: write "\\\\frac" so it parses as \\frac.`;
 
 const MATERIAL_LABEL: Record<string, string> = {
   pdf: "the attached PDF (lecture slides or notes)",
@@ -58,6 +69,8 @@ Rules:
 - misconceptions: 0–3 common mistakes students make on this type.
 - source_excerpt: a short excerpt (under 40 words) of a worked example or formula from the material.
 - importance: 3 if emphasized or central, 2 if standard, 1 if minor.
+- title: plain words only, no math symbols or LaTeX (it is shown in lists).
+- summary, key_points, misconceptions, source_excerpt: write math in LaTeX as $...$ (double every backslash inside the JSON).
 - Only use what the material covers. If it is not readable or not class material, return {"concepts": []}.
 
 Respond with ONLY valid JSON in this exact shape:
@@ -123,10 +136,12 @@ THE STUDENT PREVIOUSLY STRUGGLED WITH: ${JSON.stringify(pastGaps)}
 Rules:
 - New numbers and a new scenario, at exam difficulty.
 - If the student has past struggles, make the problem exercise that step.
-- Plain text math (e.g. x^2, sqrt(3), 4.5 m/s). Keep it under 90 words.
-- spoken: a version written to be read aloud ("x squared", "the square root of 3").
+- State exactly what to find. Under 90 words. No hints and no answer.
+- Make sure the problem has a clean, checkable answer.
 
-Respond with ONLY valid JSON: {"problem": "", "spoken": ""}`;
+${MATH_RULES}
+
+Respond with ONLY valid JSON: {"problem": ""}`;
 }
 
 export function gradePrompt(c: Concept, question: string, response: string, mode: string) {
@@ -181,9 +196,10 @@ STUDENT'S TYPED ANSWER / REASONING:
 """
 ${answer || "(none typed)"}
 """
-${hasImage ? "The attached photo shows the student's handwritten work. Read it carefully." : ""}
+${hasImage ? "The attached photo shows the student's handwritten work. Read it carefully, including crossed-out steps." : ""}
+The student may type math as plain text (x^2, sqrt(x), int 0 to 1) or LaTeX. Treat both the same.
 
-First solve the problem yourself, carefully. Then grade the student's work.
+First solve the problem yourself, carefully, and check your answer. Then grade the student's work.
 
 Score 0–5:
 5 = correct answer with correct method
@@ -193,13 +209,17 @@ Score 0–5:
 1 = wrong approach
 0 = no real attempt
 
-Rules:
-- "covered": steps they did correctly. "missing": steps they skipped. "incorrect": the exact errors.
-- feedback: 1–3 short sentences spoken aloud. Say the correct final answer and the one thing to fix. No symbols; say "x squared", not "x^2".
+Fields:
+- covered: steps they did correctly. missing: steps they skipped. incorrect: the exact errors, quoting their math.
+- feedback: 1–3 short sentences to the student ("You set up the integral right, but..."). Name the one thing to fix. Don't restate the whole solution.
+- correct_answer: just the final answer, in LaTeX (e.g. "$\\frac{\\pi}{4}$").
+- solution: a complete worked solution as numbered steps, one step per line ("1. ...\\n2. ..."). Each step: a few words saying what you do, then the math on its own line as $$...$$. Point out the step where the student went wrong if they did.
 - follow_up_question: a quick check question about the step they got wrong.
 
+${MATH_RULES}
+
 Respond with ONLY valid JSON:
-{"score": 0, "covered": [], "missing": [], "incorrect": [], "feedback": "", "follow_up_question": "", "correct_answer": ""}`;
+{"score": 0, "covered": [], "missing": [], "incorrect": [], "feedback": "", "correct_answer": "", "solution": "", "follow_up_question": ""}`;
 }
 
 export function deepDivePrompt(c: Concept, g: Grade, kind: ExamKind) {

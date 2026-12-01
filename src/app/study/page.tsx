@@ -8,11 +8,28 @@ import { useVoice } from "@/lib/voice";
 import { blobToBase64, shrinkImage } from "@/lib/media";
 import { BADGES } from "@/lib/badges";
 import { ErrorNote, Screen, Thinking, TierChip } from "@/components/ui";
+import { hasMath, MathText } from "@/components/math-text";
 
 type Mode = "explain" | "quiz" | "reexplain" | "problem";
 type Phase = "start" | "loading" | "asking" | "ready" | "listening" | "grading" | "feedback" | "done";
-type Msg = { who: "bongo" | "me"; text: string; score?: number; kind?: "lesson" | "prompt" | "feedback" };
-type Grade = { score: number; covered: string[]; missing: string[]; incorrect: string[]; feedback: string; correct_answer?: string };
+type Msg = {
+  who: "bongo" | "me";
+  text: string;
+  score?: number;
+  kind?: "lesson" | "prompt" | "feedback";
+  answer?: string; // practice problems: final answer (LaTeX)
+  solution?: string; // practice problems: worked solution (LaTeX)
+  problem?: boolean;
+};
+type Grade = {
+  score: number;
+  covered: string[];
+  missing: string[];
+  incorrect: string[];
+  feedback: string;
+  correct_answer?: string;
+  solution?: string;
+};
 type TurnResult = {
   grade: Grade;
   lesson: string | null;
@@ -58,14 +75,20 @@ function Study() {
 
   const concept = queue?.[index];
   const isProblem = mode === "problem";
+  // A practice set: every due item is from a problem-based exam, so the whole session is quiet.
+  const allProblems = !!queue?.length && queue.every((q) => q.exams?.kind === "problems");
+  const answerBox = useRef<HTMLTextAreaElement>(null);
+  // Quiet UI (no drum, no voice toggle) for practice problems, including while the first one loads.
+  const quiet = isProblem || allProblems;
 
-  function say(text: string, kind?: Msg["kind"], score?: number) {
-    setMsgs((m) => [...m, { who: "bongo", text, kind, score }]);
+  function say(text: string, kind?: Msg["kind"], score?: number, extra?: Partial<Msg>) {
+    setMsgs((m) => [...m, { who: "bongo", text, kind, score, ...extra }]);
   }
 
   async function loadConcept(i: number) {
     const c = queue?.[i];
     if (!c) return finish();
+    if (allProblems) setMsgs([]); // one problem on screen at a time
     setPhase("loading");
     setError("");
     setDraft("");
@@ -75,6 +98,14 @@ function Study() {
       setMode(next.mode);
       setPrompt(next.prompt);
       setTyping(next.mode === "problem" || voice.mode === "none");
+      if (next.mode === "problem") {
+        // Practice problems are quiet: show the problem and let them work.
+        voice.stopSpeaking();
+        setMsgs([]);
+        say(next.prompt, "prompt", undefined, { problem: true });
+        setPhase("ready");
+        return;
+      }
       say(next.prompt, "prompt");
       setPhase("asking");
       await voice.speak(next.spoken);
@@ -88,8 +119,8 @@ function Study() {
   async function begin() {
     setMsgs([]);
     setIndex(0);
-    // First speech must come from a tap on iPhone, so warm the voice here
-    await voice.speak(queue && queue.length > 1 ? `Let's go. ${queue.length} today.` : "Let's go.");
+    // First speech must come from a tap on iPhone, so warm the voice here (not needed for a quiet practice set)
+    if (!allProblems) await voice.speak(queue && queue.length > 1 ? `Let's go. ${queue.length} today.` : "Let's go.");
     loadConcept(0);
   }
 
@@ -145,6 +176,16 @@ function Study() {
       if (mode !== "reexplain") setScores((s) => [...s, r.grade.score]);
       else setScores((s) => [...s.slice(0, -1), Math.max(s[s.length - 1] ?? 0, r.grade.score)]);
 
+      if (mode === "problem") {
+        say(r.grade.feedback, "feedback", r.grade.score, {
+          answer: r.grade.correct_answer,
+          solution: r.grade.solution,
+          problem: true,
+        });
+        setPhase("feedback");
+        return;
+      }
+
       say(r.grade.feedback, "feedback", r.grade.score);
       setPhase("feedback");
       await voice.speak(`${r.grade.score} out of 5. ${r.grade.feedback}`);
@@ -178,7 +219,7 @@ function Study() {
     voice.stopSpeaking();
     setPhase("done");
     const avg = scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : 0;
-    voice.speak(scores.length ? `Session done. You averaged ${avg.toFixed(1)}. See you tomorrow.` : "Session done.");
+    if (!allProblems) voice.speak(scores.length ? `Session done. You averaged ${avg.toFixed(1)}. See you tomorrow.` : "Session done.");
   }
 
   // ---------- Screens ----------
@@ -204,6 +245,26 @@ function Study() {
             Add notes for an exam
           </Link>
         </section>
+      </Screen>
+    );
+  }
+
+  if (phase === "start" && allProblems) {
+    return (
+      <Screen>
+        <div className="flex min-h-[70dvh] flex-col items-center justify-center text-center">
+          <p className="font-bold text-ink-soft">
+            {queue.length} practice problem{queue.length === 1 ? "" : "s"}
+          </p>
+          <h1 className="mt-1 font-display text-4xl font-extrabold leading-tight">Pencil out. Let&apos;s go.</h1>
+          <p className="mt-3 max-w-[32ch] text-ink-soft">
+            Bongo gives you a problem. Work it out, then type your answer or snap a photo of your work. You get the
+            full solution after each one.
+          </p>
+          <button onClick={begin} className="btn btn-tang mt-10 px-10 py-4 text-xl">
+            Start
+          </button>
+        </div>
       </Screen>
     );
   }
@@ -237,7 +298,10 @@ function Study() {
         <section className="rounded-[24px] border-[2.5px] border-line bg-mint p-6 text-[#03261b] shadow-[4px_4px_0_var(--line)]">
           <p className="font-bold">You averaged</p>
           <p className="font-display text-6xl font-extrabold leading-none">{avg.toFixed(1)} / 5</p>
-          <p className="mt-2">across {scores.length} concept{scores.length === 1 ? "" : "s"}.</p>
+          <p className="mt-2">
+            across {scores.length} {allProblems ? "problem" : "concept"}
+            {scores.length === 1 ? "" : "s"}.
+          </p>
           {profile && (
             <div className="mt-4 flex items-center gap-2">
               <span className="rounded-full border-2 border-line bg-card px-3 py-1 font-display text-sm font-extrabold text-ink">
@@ -303,7 +367,7 @@ function Study() {
           <Link href="/home" className="font-bold" onClick={() => voice.stopSpeaking()}>
             End
           </Link>
-          <div className="flex gap-1.5" aria-label={`Concept ${index + 1} of ${queue.length}`}>
+          <div className="flex gap-1.5" aria-label={`${quiet ? "Problem" : "Concept"} ${index + 1} of ${queue.length}`}>
             {queue.map((q, i) => (
               <span
                 key={q.id}
@@ -312,35 +376,61 @@ function Study() {
               />
             ))}
           </div>
-          <button onClick={voice.toggleMute} className="font-bold" aria-pressed={voice.muted}>
-            {voice.muted ? "Voice off" : "Voice on"}
-          </button>
+          {quiet ? (
+            <span className="w-16" aria-hidden="true" />
+          ) : (
+            <button onClick={voice.toggleMute} className="font-bold" aria-pressed={voice.muted}>
+              {voice.muted ? "Voice off" : "Voice on"}
+            </button>
+          )}
         </header>
 
         <div className="mt-2">
           <p className="text-sm font-bold text-ink-soft">
-            {mode === "problem" ? "Practice problem" : mode === "quiz" ? "Quiz" : mode === "reexplain" ? "Try again" : "Explain"}
+            {quiet ? "Practice problem" : mode === "quiz" ? "Quiz" : mode === "reexplain" ? "Try again" : "Explain"}
           </p>
           <h1 className="font-display text-2xl font-extrabold leading-tight">{concept?.title}</h1>
         </div>
 
         {/* Conversation */}
-        <section className="mt-4 flex-1 space-y-3 pb-72" aria-live="polite">
+        <section className={`mt-4 flex-1 space-y-3 ${quiet ? "pb-96" : "pb-72"}`} aria-live="polite">
           {msgs.map((m, i) =>
             m.who === "me" ? (
-              <p key={i} className="ml-10 rounded-[18px] rounded-br-md border-[2.5px] border-line bg-grape px-4 py-3 text-white">
-                {m.text}
-              </p>
+              <div key={i} className="ml-10 rounded-[18px] rounded-br-md border-[2.5px] border-line bg-grape px-4 py-3 text-white">
+                <MathText text={m.text} />
+              </div>
+            ) : m.problem && m.kind === "prompt" ? (
+              <div key={i} className="sticker p-5">
+                <p className="mb-2 text-sm font-bold text-ink-soft">Problem {index + 1}</p>
+                <MathText text={m.text} className="text-lg leading-relaxed" />
+              </div>
+            ) : m.problem && m.kind === "feedback" ? (
+              <div key={i} className="rounded-[18px] border-[2.5px] border-line bg-card px-4 py-3">
+                {m.score !== undefined && <ScorePips score={m.score} />}
+                <MathText text={m.text} />
+                {m.answer && (
+                  <div className="mt-3 rounded-xl border-2 border-line bg-paper px-3 py-2">
+                    <p className="text-sm font-bold text-ink-soft">Answer</p>
+                    <MathText text={m.answer} className="text-lg" />
+                  </div>
+                )}
+                {m.solution && (
+                  <details className="mt-3" open={(m.score ?? 5) <= 3}>
+                    <summary className="cursor-pointer font-display font-extrabold">Worked solution</summary>
+                    <MathText text={m.solution} className="mt-2 leading-relaxed" />
+                  </details>
+                )}
+              </div>
             ) : (
               <div
                 key={i}
                 className={`mr-6 rounded-[18px] rounded-bl-md border-[2.5px] border-line px-4 py-3 ${
                   m.kind === "lesson" ? "bg-sun text-[#2a1d00]" : "bg-card"
-                } ${m.kind === "prompt" && isProblem ? "font-display text-lg font-bold" : ""}`}
+                }`}
               >
                 {m.score !== undefined && <ScorePips score={m.score} />}
                 {m.kind === "lesson" && <p className="mb-1 text-sm font-bold">What you missed</p>}
-                <p className="whitespace-pre-wrap">{m.text}</p>
+                <MathText text={m.text} />
               </div>
             )
           )}
@@ -351,7 +441,7 @@ function Study() {
           )}
           {(phase === "grading" || phase === "loading") && (
             <div className="mr-6 rounded-[18px] border-[2.5px] border-line bg-card px-4 py-3">
-              <Thinking label={phase === "grading" ? "Checking" : "Thinking"} />
+              <Thinking label={phase === "grading" ? (quiet ? "Checking your work" : "Checking") : quiet ? "Writing a problem" : "Thinking"} />
             </div>
           )}
           <ErrorNote>{error}</ErrorNote>
@@ -360,6 +450,19 @@ function Study() {
       </main>
 
       {/* Controls dock */}
+      {quiet ? (
+        <ProblemDock
+          phase={phase}
+          draft={draft}
+          setDraft={setDraft}
+          photo={photo}
+          setPhoto={setPhoto}
+          answerBox={answerBox}
+          onCheck={() => submit(draft.trim())}
+          onNext={goNext}
+          isLast={!!queue && index >= queue.length - 1}
+        />
+      ) : (
       <div
         className="fixed inset-x-0 bottom-0 z-20 border-t-[2.5px] border-line bg-paper/95 backdrop-blur"
         style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}
@@ -432,7 +535,153 @@ function Study() {
           </div>
         </div>
       </div>
+      )}
     </>
+  );
+}
+
+// Snippets insert LaTeX; "|" marks where the cursor lands. Outside math they get wrapped in $...$.
+const SYMBOLS: [string, string][] = [
+  ["a⁄b", "\\frac{|}{}"],
+  ["x²", "^{|}"],
+  ["xₙ", "_{|}"],
+  ["√", "\\sqrt{|}"],
+  ["∫", "\\int_{|}^{} \\,dx"],
+  ["Σ", "\\sum_{n=1}^{\\infty} |"],
+  ["lim", "\\lim_{x \\to |}"],
+  ["π", "\\pi|"],
+  ["∞", "\\infty|"],
+  ["≤", "\\le |"],
+  ["≥", "\\ge |"],
+  ["≠", "\\ne |"],
+  ["→", "\\to |"],
+  ["θ", "\\theta|"],
+];
+
+function insideMath(text: string, at: number) {
+  const before = text.slice(0, at).replace(/\\\$/g, "");
+  return (before.match(/\$/g)?.length ?? 0) % 2 === 1;
+}
+
+function ProblemDock({
+  phase,
+  draft,
+  setDraft,
+  photo,
+  setPhoto,
+  answerBox,
+  onCheck,
+  onNext,
+  isLast,
+}: {
+  phase: Phase;
+  draft: string;
+  setDraft: (v: string) => void;
+  photo: Blob | null;
+  setPhoto: (b: Blob | null) => void;
+  answerBox: React.RefObject<HTMLTextAreaElement | null>;
+  onCheck: () => void;
+  onNext: () => void;
+  isLast: boolean;
+}) {
+  const photoInput = useRef<HTMLInputElement>(null);
+
+  function insert(snippet: string) {
+    const el = answerBox.current;
+    const start = el?.selectionStart ?? draft.length;
+    const end = el?.selectionEnd ?? draft.length;
+    const wrap = !insideMath(draft, start);
+    let text = snippet;
+    if (wrap) text = "$" + text + "$";
+    const caret = text.indexOf("|");
+    text = text.replace("|", "");
+    const next = draft.slice(0, start) + text + draft.slice(end);
+    setDraft(next);
+    requestAnimationFrame(() => {
+      if (!el) return;
+      el.focus();
+      const pos = start + (caret === -1 ? text.length : caret);
+      el.setSelectionRange(pos, pos);
+    });
+  }
+
+  return (
+    <div
+      className="fixed inset-x-0 bottom-0 z-20 border-t-[2.5px] border-line bg-paper/95 backdrop-blur"
+      style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}
+    >
+      <div className="mx-auto max-w-xl px-4 pt-3">
+        {phase === "feedback" ? (
+          <div className="flex gap-2">
+            <button className="btn btn-tang flex-1 text-lg" onClick={onNext}>
+              {isLast ? "Finish" : "Next problem"}
+            </button>
+          </div>
+        ) : phase === "ready" || phase === "grading" ? (
+          <div>
+            <div className="-mx-1 mb-2 flex gap-1.5 overflow-x-auto px-1 pb-1" role="toolbar" aria-label="Math symbols">
+              {SYMBOLS.map(([label, snippet]) => (
+                <button
+                  key={label}
+                  type="button"
+                  className="symbol-key shrink-0"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => insert(snippet)}
+                  disabled={phase === "grading"}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <textarea
+              ref={answerBox}
+              className="field min-h-24"
+              placeholder="Your answer and steps. Tap a symbol for math, or snap a photo of your work."
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              aria-label="Your answer"
+              disabled={phase === "grading"}
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
+            />
+            {hasMath(draft) && (
+              <div className="mt-2 max-h-28 overflow-y-auto rounded-xl border-2 border-dashed border-line bg-card px-3 py-2">
+                <p className="text-xs font-bold text-ink-soft">Preview</p>
+                <MathText text={draft} />
+              </div>
+            )}
+            <div className="mt-2 flex items-center gap-2">
+              <input
+                ref={photoInput}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="sr-only"
+                onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
+              />
+              <button
+                className="btn btn-plain px-4 py-2 text-sm"
+                onClick={() => (photo ? setPhoto(null) : photoInput.current?.click())}
+                disabled={phase === "grading"}
+              >
+                {photo ? "Remove photo" : "Snap my work"}
+              </button>
+              <button className="px-2 text-sm font-bold text-ink-soft" onClick={onNext} disabled={phase === "grading"}>
+                Skip
+              </button>
+              <button
+                className="btn btn-grape ml-auto px-4 py-2 text-sm"
+                disabled={phase === "grading" || (!draft.trim() && !photo)}
+                onClick={onCheck}
+              >
+                {phase === "grading" ? "Checking…" : "Check my work"}
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </div>
+    </div>
   );
 }
 

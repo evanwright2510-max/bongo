@@ -36,7 +36,7 @@ export async function POST(req: Request) {
     await spend(userId, "ai_calls");
 
     // ---- Diagnose
-    let grade: Grade & { correct_answer?: string };
+    let grade: Grade;
     if (body.mode === "problem") {
       const parts: Part[] = [{ text: gradeProblemPrompt(c as Concept, body.prompt, response, !!body.imageBase64) }];
       if (body.imageBase64) parts.push({ inline_data: { mime_type: "image/jpeg", data: body.imageBase64 } });
@@ -46,6 +46,9 @@ export async function POST(req: Request) {
     }
     grade.score = Math.max(0, Math.min(5, Math.round(Number(grade.score) || 0)));
     for (const k of ["covered", "missing", "incorrect"] as const) grade[k] = Array.isArray(grade[k]) ? grade[k] : [];
+    for (const k of ["feedback", "correct_answer", "solution"] as const) {
+      if (grade[k] !== undefined && typeof grade[k] !== "string") grade[k] = String(grade[k]);
+    }
 
     // ---- Spaced repetition
     const now = new Date();
@@ -55,9 +58,10 @@ export async function POST(req: Request) {
         : nextReview(c, grade.score, now, exam ? new Date(exam.exam_date + "T12:00:00") : null);
     await admin.from("concepts").update(update).eq("id", c.id);
 
-    // ---- Dig deeper on gaps (not after a re-explain, so the loop ends)
+    // ---- Dig deeper on gaps (not after a re-explain, so the loop ends).
+    // Practice problems skip this: the grade already came back with a full worked solution.
     let lesson: string | null = null;
-    if (grade.score <= 3 && body.mode !== "reexplain") {
+    if (grade.score <= 3 && body.mode !== "reexplain" && body.mode !== "problem") {
       try {
         await spend(userId, "ai_calls");
         const d = await generateJSON<{ lesson: string }>(FAST, [{ text: deepDivePrompt(c as Concept, grade, kind) }], 0.5);

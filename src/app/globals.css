@@ -160,3 +160,27 @@ body {
 }
 
 .pb-nav { padding-bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
+
+/* Math (KaTeX). Big enough to read fractions and exponents on a phone; long equations scroll instead of overflowing. */
+.math-text .katex { font-size: 1.12em; }
+.math-text .math-display {
+  display: block;
+  margin: 0.5rem 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.25rem 0;
+  -webkit-overflow-scrolling: touch;
+}
+.math-text .math-display .katex-display { margin: 0; }
+.math-text .math-inline .katex { white-space: nowrap; }
+.symbol-key {
+  min-width: 2.5rem;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+  padding: 0.3rem 0.55rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.symbol-key:active { transform: translateY(1px); }

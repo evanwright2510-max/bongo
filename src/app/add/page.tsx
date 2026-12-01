@@ -206,7 +206,7 @@ export default function AddNotes() {
               <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Kind of class">
                 {[
                   ["concepts", "Concepts", "Explain ideas out loud"],
-                  ["problems", "Problems", "Math, physics, chem calcs"],
+                  ["problems", "Problems", "Just practice problems. No talking."],
                 ].map(([id, label, hint]) => (
                   <button
                     key={id}
