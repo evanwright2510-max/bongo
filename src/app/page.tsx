@@ -1,4 +1,4 @@
-import { GoogleButton } from "@/components/google-button";
+import { EmailAuth } from "@/components/email-auth";
 import { Wordmark } from "@/components/ui";
 
 const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -49,7 +49,7 @@ export default async function Landing(props: PageProps<"/">) {
       </section>
 
       <section className="mt-8">
-        <GoogleButton />
+        <EmailAuth />
         {signinError && (
           <p className="mt-2 text-sm font-bold">That sign-in didn&apos;t go through. Try again.</p>
         )}
