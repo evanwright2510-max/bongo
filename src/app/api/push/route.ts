@@ -19,8 +19,8 @@ export async function POST(req: Request) {
         { onConflict: "endpoint" }
       );
     await pushToUser(userId, {
-      title: "Bongo reminders are on",
-      body: "I'll ping you when concepts are due and before your streak breaks.",
+      title: "Reminders are on",
+      body: "You'll get one when reviews are due, and one in the evening if your streak is at risk.",
       url: "/home",
       tag: "welcome",
     });

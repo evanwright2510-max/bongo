@@ -14,7 +14,11 @@ Pre-med students in gen chem, orgo, and bio. Inputs are lecture slide PDFs and p
 - Math is LaTeX everywhere it's shown: prompts ask for `$...$` / `$$...$$` (see `MATH_RULES` in `lib/prompts.ts`), `parseModelJSON` in `lib/gemini.ts` repairs badly escaped backslashes, and `components/math-text.tsx` renders it with KaTeX. Anything read aloud must stay plain words, no LaTeX.
 - `lib/srs.ts` schedules reviews (SM-2 style) and never schedules past the day before the exam. `buildPlan` makes daily sessions that grow as the exam gets closer.
 - Exams whose date has passed drop out of the due queue (that's the "archive after exam" behavior).
-- Progress: test scores, badges, streaks, leaderboard, Bongo score (`refresh_profile` RPC).
+- Ranks (Rocket League style, `lib/ranks.ts`): one number, `profiles.mmr`. Each local study day with 3+ graded answers is a match rated by `rate_today` (called from `/api/match` when a session or practice exam ends); the first 5 are placement. `apply_rank_decay` takes 15 per missed day while an exam is coming up (daily cron). Global board by MMR. No seasons, no badges.
+- Streak is strict daily (`refresh_profile`): miss a day and it resets.
+- Exam readiness (`lib/readiness.ts`): strength out of 5 per concept, weighted by importance, shown on Home and the exam page.
+- Timed practice exams (`/exam/[id]/practice`, `api/practice/*`, `practice_tests` table): generated problems, timer, photo or typed answers, graded 3 at a time.
+- Design: blue-book look. Newsreader serif for headlines and big numbers, Source Sans 3 for body, hairline borders, no shadows. Tokens in `globals.css`. Copy is plain and direct: no jokes, no exclamation marks.
 - Reminders: web push from two daily Vercel crons (`vercel.json`, `api/cron/reminders`).
 
 ## Non-negotiable rules

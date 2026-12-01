@@ -13,7 +13,7 @@ type Body = {
   imageBase64?: string; // photo of handwritten work (jpeg, already resized on the phone)
 };
 
-/** One turn of the loop: grade -> update spaced repetition -> lesson on gaps -> score, streak, badges. */
+/** One turn of the loop: grade -> update spaced repetition -> lesson on gaps -> streak. */
 export async function POST(req: Request) {
   try {
     const userId = await requireUserId();
@@ -82,15 +82,13 @@ export async function POST(req: Request) {
       deep_dive: lesson,
     });
 
-    // ---- Score, streak, badges
-    const { data: before } = await admin.from("badges").select("code").eq("user_id", userId);
+    // ---- Streak (rank is rated once per day when the session ends, in /api/match)
     await admin.rpc("refresh_profile", { p_user: userId });
-    const [{ data: after }, { data: profile }] = await Promise.all([
-      admin.from("badges").select("code").eq("user_id", userId),
-      admin.from("profiles").select("streak_days,bongo_score,tier,timezone").eq("id", userId).single(),
-    ]);
-    const had = new Set((before ?? []).map((b) => b.code));
-    const newBadges = (after ?? []).map((b) => b.code).filter((code) => !had.has(code));
+    const { data: profile } = await admin
+      .from("profiles")
+      .select("streak_days,mmr,matches_played,timezone")
+      .eq("id", userId)
+      .single();
 
     // ---- Mark today's planned session done once nothing for this exam is due
     if (c.exam_id) {
@@ -114,7 +112,6 @@ export async function POST(req: Request) {
       grade,
       lesson,
       next: lesson && kind === "concepts" ? "reexplain" : null,
-      newBadges,
       profile,
     });
   } catch (e) {

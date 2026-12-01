@@ -59,7 +59,7 @@ export default function Settings() {
   }
 
   const pushText: Record<string, string> = {
-    on: "On. You'll get a morning reminder and a streak-saver.",
+    on: "On. You'll get a morning reminder when reviews are due, and an evening one if your streak is at risk.",
     off: "Off.",
     blocked: "Blocked in your browser settings. Allow notifications for this site to turn them on.",
     "needs-install": "On iPhone, add Bongo to your Home Screen first (Share, then Add to Home Screen).",
@@ -71,7 +71,7 @@ export default function Settings() {
   return (
     <Screen title="You">
       <section className="sticker space-y-3 p-4">
-        <h2 className="font-display text-lg font-extrabold">On the leaderboard</h2>
+        <h2 className="font-display text-xl font-medium">On the leaderboard</h2>
         <label className="block">
           <span className="mb-1 block text-sm font-bold">Name</span>
           <input className="field" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} />
@@ -96,7 +96,7 @@ export default function Settings() {
       </section>
 
       <section className="sticker mt-5 p-4">
-        <h2 className="font-display text-lg font-extrabold">Reminders</h2>
+        <h2 className="font-display text-xl font-medium">Reminders</h2>
         <p className="mt-1 text-sm text-ink-soft">{pushText[push.state]}</p>
         {push.state === "off" && (
           <button className="btn btn-tang mt-3" onClick={push.enable} disabled={push.busy}>
@@ -111,8 +111,8 @@ export default function Settings() {
       </section>
 
       <section className="sticker mt-5 p-4">
-        <h2 className="font-display text-lg font-extrabold">Today&apos;s limits</h2>
-        <p className="mt-1 text-sm text-ink-soft">Bongo is free, so there&apos;s a daily cap. It resets at midnight.</p>
+        <h2 className="font-display text-xl font-medium">Today&apos;s limits</h2>
+        <p className="mt-1 text-sm text-ink-soft">Bongo is free, so there&apos;s a daily limit. It resets at midnight.</p>
         <ul className="mt-2 space-y-1 font-bold">
           <li>Notes added: {usage?.uploads ?? 0} of 5</li>
           <li>Study turns: {usage?.ai_calls ?? 0} of 150</li>
