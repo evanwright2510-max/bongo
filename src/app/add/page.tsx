@@ -12,15 +12,15 @@ type ExamOpt = { id: string; title: string; exam_date: string; course_id: string
 type Input = "pdf" | "text" | "image" | "audio";
 
 const INPUTS: { id: Input; label: string; hint: string }[] = [
-  { id: "pdf", label: "Slides or PDF", hint: "Up to 5 PDFs at once. Export PowerPoint or Google Slides as PDF first." },
+  { id: "pdf", label: "Slides or PDF", hint: "Up to 20 PDFs at once. Export PowerPoint or Google Slides as PDF first." },
   { id: "text", label: "Paste notes", hint: "From Notion, Google Docs, anywhere." },
   { id: "image", label: "Photos", hint: "Up to 10 pages of your notebook or a whiteboard." },
   { id: "audio", label: "Lecture", hint: "Record in class or upload an audio file, up to about 90 minutes." },
 ];
 
 const MAX_PDF = 50 * 1024 * 1024;
-const MAX_PDFS = 5;
-const MAX_PDF_TOTAL = 100 * 1024 * 1024;
+const MAX_PDFS = 20;
+const MAX_PDF_TOTAL = 400 * 1024 * 1024;
 const MAX_AUDIO = 100 * 1024 * 1024;
 
 export default function AddNotes() {
@@ -79,7 +79,7 @@ export default function AddNotes() {
       if (input === "audio") blobs = recording ? [recording] : files.slice(0, 1);
 
       if (input === "pdf" && blobs.reduce((n, b) => n + b.size, 0) > MAX_PDF_TOTAL) {
-        throw new Error("Those PDFs add up to over 100 MB. Add fewer at a time.");
+        throw new Error("Those PDFs add up to over 400 MB. Add fewer at a time.");
       }
       for (const b of blobs) {
         if (input === "pdf" && b.size > MAX_PDF) throw new Error("One of those PDFs is over 50 MB. Split it into parts.");

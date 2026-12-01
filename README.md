@@ -12,7 +12,7 @@ Progress: test-score tracker, 11 badges, and a global leaderboard ranked by a Bo
 - Web push (PWA) for morning "concepts due" and evening streak-saver, via two daily Vercel crons.
 
 ## Security model
-Students can read only their own rows. Everything that affects the leaderboard (attempts, spaced-repetition state, scores, badges, usage caps) is written server-side with the service role, so scores can't be faked from the browser. Daily caps: 5 uploads, 150 AI turns per student.
+Students can read only their own rows. Everything that affects the leaderboard (attempts, spaced-repetition state, scores, badges, usage caps) is written server-side with the service role, so scores can't be faked from the browser. Daily caps: 20 uploads (up to 20 PDFs each), 150 AI turns per student.
 
 ## Environment variables
 See `.env.example`.

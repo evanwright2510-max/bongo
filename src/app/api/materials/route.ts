@@ -114,7 +114,7 @@ export async function POST(req: Request) {
     }
 
     const result = await generateJSON<{ concepts: ExtractedConcept[] }>(SMART, parts, 0.2);
-    const concepts = (result.concepts ?? []).filter((c) => c?.title && c?.summary).slice(0, paths.length > 1 ? 60 : 40);
+    const concepts = (result.concepts ?? []).filter((c) => c?.title && c?.summary).slice(0, paths.length > 1 ? 100 : 40);
     if (concepts.length === 0) {
       throw new HttpError(422, "Bongo couldn't find study material in that. Try clearer notes or a different file.");
     }

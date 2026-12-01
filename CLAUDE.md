@@ -18,7 +18,7 @@ Pre-med students in gen chem, orgo, and bio. Inputs are lecture slide PDFs and p
 ## Non-negotiable rules
 - **Row Level Security on every table.** Students read only their own rows. Anything that affects scores, streaks, the leaderboard, spaced-repetition state, or usage caps is written server-side with the service role (`lib/supabase/server.ts`), never from the browser.
 - **Never expose secrets to the browser.** Only `NEXT_PUBLIC_*` values are public. Secrets live in Vercel env vars and a local `.env.local` that is never committed.
-- **Every AI call goes through `spend()`** so daily caps hold (5 uploads, 150 AI turns per student). Launch is free, so caps are what keep API costs bounded.
+- **Every AI call goes through `spend()`** so daily caps hold (20 uploads, 150 AI turns per student). Launch is free, so caps are what keep API costs bounded.
 - **Ground AI output in the student's material.** Grading, lessons, and problems use only the extracted concepts and `source_excerpt`; when the material doesn't cover something, say so instead of guessing.
 - **Uploads are private** and deleted after reading. Don't add features that share one student's material with another.
 - **Schema changes go in a migration** in `supabase/migrations/` and are applied to the Supabase project `bongo`; describe the RLS policy for every new table.
