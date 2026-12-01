@@ -1,5 +1,5 @@
 import "server-only";
-import webpush from "web-push";
+import * as webpush from "web-push"; // web-push 4 has no default export
 import { supabaseAdmin } from "@/lib/supabase/server";
 
 let configured = false;
