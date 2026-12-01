@@ -24,40 +24,72 @@ function key() {
   return k;
 }
 
-/** Calls Gemini and parses a JSON response. Retries once on bad JSON or a 5xx. */
+/** Thrown when Gemini stays overloaded after retries; the message is safe to show students. */
+export class GeminiBusyError extends Error {
+  constructor() {
+    super("Bongo's AI is swamped right now. Give it a minute and try again.");
+    this.name = "GeminiBusyError";
+  }
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const RETRY_WAITS = [1500, 4000]; // per model: try, wait, try, wait, try
+
+/**
+ * Calls Gemini and parses a JSON response.
+ * Overload (503/429) and server errors retry with backoff, then fall back to the other model tier,
+ * since demand spikes usually hit one model at a time. Bad JSON retries too. Other 4xx fail fast.
+ */
 export async function generateJSON<T>(model: string, parts: Part[], temperature = 0.4): Promise<T> {
+  const fallback = model === SMART ? FAST : SMART;
+  const models = fallback && fallback !== model ? [model, fallback] : [model];
   let lastErr: unknown;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const res = await fetch(`${BASE}/v1beta/models/${model}:generateContent`, {
-        method: "POST",
-        headers: { "content-type": "application/json", "x-goog-api-key": key() },
-        body: JSON.stringify({
-          contents: [{ role: "user", parts }],
-          // Gemini 3.x ignores temperature; only send it to older models (e.g. when overridden by env).
-          generationConfig: {
-            responseMimeType: "application/json",
-            ...(model.startsWith("gemini-2") ? { temperature } : {}),
-          },
-        }),
-      });
+  let busy = false;
+
+  for (const m of models) {
+    for (let attempt = 0; attempt <= RETRY_WAITS.length; attempt++) {
+      if (attempt > 0) await sleep(RETRY_WAITS[attempt - 1] + Math.random() * 500);
+      let res: Response;
+      try {
+        res = await fetch(`${BASE}/v1beta/models/${m}:generateContent`, {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-goog-api-key": key() },
+          body: JSON.stringify({
+            contents: [{ role: "user", parts }],
+            // Gemini 3.x ignores temperature; only send it to older models (e.g. when overridden by env).
+            generationConfig: {
+              responseMimeType: "application/json",
+              ...(m.startsWith("gemini-2") ? { temperature } : {}),
+            },
+          }),
+        });
+      } catch (e) {
+        lastErr = e; // network hiccup: retry
+        continue;
+      }
+
       if (!res.ok) {
-        const body = await res.text();
-        if (res.status >= 500 || res.status === 429) {
-          lastErr = new Error(`Gemini ${res.status}: ${body.slice(0, 300)}`);
-          await new Promise((r) => setTimeout(r, 1500));
+        const body = (await res.text()).slice(0, 300);
+        lastErr = new Error(`Gemini ${res.status}: ${body}`);
+        console.error(`[gemini] ${m} attempt ${attempt + 1}: ${res.status} ${body}`);
+        if (res.status === 503 || res.status === 429 || res.status >= 500) {
+          busy = busy || res.status === 503 || res.status === 429;
           continue;
         }
-        throw new Error(`Gemini ${res.status}: ${body.slice(0, 300)}`);
+        throw lastErr; // bad request, bad key, missing model: retrying won't help
       }
-      const json = await res.json();
-      const text: string =
-        json?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("") ?? "";
-      return JSON.parse(stripFences(text)) as T;
-    } catch (e) {
-      lastErr = e;
+
+      try {
+        const json = await res.json();
+        const text: string =
+          json?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("") ?? "";
+        return JSON.parse(stripFences(text)) as T;
+      } catch (e) {
+        lastErr = e; // malformed JSON: ask again
+      }
     }
   }
+  if (busy) throw new GeminiBusyError();
   throw lastErr instanceof Error ? lastErr : new Error("Gemini request failed");
 }
 
