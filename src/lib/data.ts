@@ -14,8 +14,10 @@ export type Profile = {
   consistency: number;
   mastery: number;
   tests: number | null;
-  bongo_score: number;
-  tier: string;
+  mmr: number;
+  peak_mmr: number;
+  matches_played: number;
+  last_match_on: string | null;
 };
 
 export type Exam = {

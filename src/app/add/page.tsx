@@ -125,7 +125,7 @@ export default function AddNotes() {
     return (
       <Screen title="Added">
         <section className="sticker p-6">
-          <h2 className="font-display text-3xl font-extrabold leading-tight">
+          <h2 className="font-display text-3xl font-medium leading-tight">
             Bongo found {result.added} {result.kind === "problems" ? "problem types" : "concepts"}.
           </h2>
           <p className="mt-2 text-ink-soft">
@@ -149,7 +149,7 @@ export default function AddNotes() {
       <div className="space-y-6">
         {/* Class */}
         <fieldset className="space-y-2">
-          <legend className="mb-2 font-display text-lg font-extrabold">Class</legend>
+          <legend className="mb-2 font-display text-xl font-medium">Class</legend>
           {courses.length > 0 && (
             <select className="field" value={courseId} onChange={(e) => setCourseId(e.target.value)}>
               {courses.map((c) => (
@@ -173,7 +173,7 @@ export default function AddNotes() {
 
         {/* Exam */}
         <fieldset className="space-y-2">
-          <legend className="mb-2 font-display text-lg font-extrabold">Exam</legend>
+          <legend className="mb-2 font-display text-xl font-medium">Exam</legend>
           {courseExams.length > 0 && (
             <select className="field" value={examId} onChange={(e) => setExamId(e.target.value)}>
               {courseExams.map((x) => (
@@ -206,7 +206,7 @@ export default function AddNotes() {
               <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Kind of class">
                 {[
                   ["concepts", "Concepts", "Explain ideas out loud"],
-                  ["problems", "Problems", "Just practice problems. No talking."],
+                  ["problems", "Problems", "Solve practice problems on paper"],
                 ].map(([id, label, hint]) => (
                   <button
                     key={id}
@@ -214,11 +214,11 @@ export default function AddNotes() {
                     role="radio"
                     aria-checked={examKind === id}
                     onClick={() => setExamKind(id as "concepts" | "problems")}
-                    className={`rounded-2xl border-[2.5px] border-line p-3 text-left ${
-                      examKind === id ? "bg-grape text-white shadow-[3px_3px_0_var(--line)]" : "bg-card"
+                    className={`rounded-2xl border border-line p-3 text-left ${
+                      examKind === id ? "border-blue bg-blue text-(--blue-ink)" : "bg-card"
                     }`}
                   >
-                    <span className="block font-display font-extrabold">{label}</span>
+                    <span className="block font-bold">{label}</span>
                     <span className="text-sm opacity-85">{hint}</span>
                   </button>
                 ))}
@@ -229,7 +229,7 @@ export default function AddNotes() {
 
         {/* Material */}
         <fieldset>
-          <legend className="mb-2 font-display text-lg font-extrabold">Material</legend>
+          <legend className="mb-2 font-display text-xl font-medium">Material</legend>
           <div className="flex flex-wrap gap-2" role="tablist">
             {INPUTS.map((i) => (
               <button
@@ -241,7 +241,7 @@ export default function AddNotes() {
                   setFiles([]);
                   setRecording(null);
                 }}
-                className={`rounded-full border-[2.5px] border-line px-4 py-2 font-display font-extrabold ${
+                className={`rounded-full border border-line px-4 py-2 font-bold ${
                   input === i.id ? "bg-ink text-paper" : "bg-card"
                 }`}
               >
@@ -293,7 +293,7 @@ export default function AddNotes() {
           </button>
         ) : (
           <div className="sticker p-5">
-            <Thinking label={status === "uploading" ? "Uploading" : "Bongo is reading your material"} />
+            <Thinking label={status === "uploading" ? "Uploading" : "Reading your material"} />
             {status === "reading" && (
               <p className="mt-2 text-sm text-ink-soft">
                 {input === "audio" ? "Lectures take a minute or two." : "Usually under 30 seconds."} Keep this screen open.
@@ -441,10 +441,10 @@ function LectureRecorder({ onDone, done }: { onDone: (b: Blob | null) => void; d
       >
         <span className="drum-ring" />
         <span className="drum-ring two" />
-        <span className="font-display text-xs font-extrabold text-[#1a0b38]">{state === "rec" ? "Stop" : "Rec"}</span>
+        <span className="text-xs font-bold">{state === "rec" ? "Stop" : "Rec"}</span>
       </button>
       <div>
-        <p className="font-display text-lg font-extrabold">
+        <p className="font-display text-xl font-medium">
           {state === "rec" ? `Recording ${formatClock(secs)}` : "Record the lecture"}
         </p>
         <p className="text-sm text-ink-soft">

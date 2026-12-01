@@ -7,12 +7,12 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Short voice study sessions built from your own notes.",
     start_url: "/home",
     display: "standalone",
-    background_color: "#f3f0ff",
-    theme_color: "#ff6b1a",
+    background_color: "#f6f5f0",
+    theme_color: "#f6f5f0",
     icons: [
-      { src: "/api/icon?size=192", sizes: "192x192", type: "image/png" },
-      { src: "/api/icon?size=512", sizes: "512x512", type: "image/png" },
-      { src: "/api/icon?size=512", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: "/api/icon?v=2&size=192", sizes: "192x192", type: "image/png" },
+      { src: "/api/icon?v=2&size=512", sizes: "512x512", type: "image/png" },
+      { src: "/api/icon?v=2&size=512", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
   };
 }

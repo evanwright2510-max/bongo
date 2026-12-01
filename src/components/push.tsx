@@ -91,13 +91,13 @@ export function PushPrompt() {
   };
 
   return (
-    <section className="sticker relative mb-5 bg-sun p-4" style={{ background: "var(--sun)", color: "#2a1d00" }}>
-      <button onClick={close} aria-label="Dismiss" className="absolute right-3 top-2 text-xl font-bold">
+    <section className="relative mb-6 rounded-xl bg-pencil p-4 pr-10">
+      <button onClick={close} aria-label="Dismiss" className="absolute right-3 top-2 text-xl text-ink-soft">
         ×
       </button>
       {state === "needs-install" ? (
         <>
-          <h2 className="font-display text-lg font-extrabold">Get reminders on your iPhone</h2>
+          <h2 className="font-bold">Get reminders on your iPhone</h2>
           <p className="mt-1 text-sm">
             Tap the Share button in Safari, then <b>Add to Home Screen</b>. Open Bongo from your home screen to turn on
             reminders.
@@ -105,9 +105,9 @@ export function PushPrompt() {
         </>
       ) : (
         <>
-          <h2 className="font-display text-lg font-extrabold">Spaced repetition only works if you show up</h2>
-          <p className="mb-3 mt-1 text-sm">Bongo pings you when concepts are due and before your streak breaks.</p>
-          <button className="btn btn-plain" onClick={enable} disabled={busy}>
+          <h2 className="font-bold">Turn on reminders</h2>
+          <p className="mb-3 mt-1 text-sm">One in the morning when reviews are due, and one in the evening if your streak is at risk.</p>
+          <button className="btn btn-plain px-4 py-2 text-sm" onClick={enable} disabled={busy}>
             Turn on reminders
           </button>
         </>

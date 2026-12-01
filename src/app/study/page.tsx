@@ -6,8 +6,10 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { api, getDueQueue, type ConceptRow } from "@/lib/data";
 import { useVoice } from "@/lib/voice";
 import { blobToBase64, shrinkImage } from "@/lib/media";
-import { BADGES } from "@/lib/badges";
-import { ErrorNote, Screen, Thinking, TierChip } from "@/components/ui";
+import { CountUp, ErrorNote, Hl, PenMark, RankBadge, Screen, Thinking } from "@/components/ui";
+import type { MatchResult } from "@/app/api/match/route";
+import { PLACEMENT_MATCHES } from "@/lib/ranks";
+import { plural } from "@/lib/words";
 import { hasMath, MathText } from "@/components/math-text";
 
 type Mode = "explain" | "quiz" | "reexplain" | "problem";
@@ -18,6 +20,7 @@ type Msg = {
   score?: number;
   kind?: "lesson" | "prompt" | "feedback";
   answer?: string; // practice problems: final answer (LaTeX)
+  image?: string; // object URL of a photo of their work
   solution?: string; // practice problems: worked solution (LaTeX)
   problem?: boolean;
 };
@@ -34,8 +37,7 @@ type TurnResult = {
   grade: Grade;
   lesson: string | null;
   next: "reexplain" | null;
-  newBadges: string[];
-  profile: { streak_days: number; bongo_score: number; tier: string } | null;
+  profile: { streak_days: number; mmr: number; matches_played: number } | null;
 };
 
 export default function StudyPage() {
@@ -60,7 +62,7 @@ function Study() {
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [error, setError] = useState("");
   const [scores, setScores] = useState<number[]>([]);
-  const [badges, setBadges] = useState<string[]>([]);
+  const [match, setMatch] = useState<MatchResult | null>(null);
   const [profile, setProfile] = useState<TurnResult["profile"]>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const photoInput = useRef<HTMLInputElement>(null);
@@ -137,7 +139,7 @@ function Study() {
         await voice.startListening();
         setPhase("listening");
       } catch {
-        setError("Bongo needs your microphone. Allow it, or type your answer instead.");
+        setError("Microphone access is off. Allow it in your browser settings, or type your answer.");
       }
       return;
     }
@@ -150,7 +152,7 @@ function Study() {
           return;
         }
         if (!said) {
-          setError("I didn't catch anything. Tap the drum and try again.");
+          setError("Nothing was recorded. Tap the button and try again.");
           setPhase("ready");
           return;
         }
@@ -162,17 +164,21 @@ function Study() {
     }
   }
 
-  async function submit(text: string) {
+  /** Grades a response. Pass a photo to send it right away (the one-tap camera flow). */
+  async function submit(text: string, photoNow?: Blob) {
     if (!concept) return;
-    setMsgs((m) => [...m, { who: "me", text: text || "(photo of my work)" }]);
+    const pic = photoNow ?? photo;
+    const image = pic ? URL.createObjectURL(pic) : undefined;
+    setMsgs((m) => [...m, { who: "me", text: text || (pic ? "" : "(no answer)"), image }]);
     setPhase("grading");
     setDraft("");
+    setError("");
     try {
-      const imageBase64 = photo ? await blobToBase64(await shrinkImage(photo, 1600, 0.8)) : undefined;
+      // 2000px keeps handwriting legible for grading while staying a few hundred KB
+      const imageBase64 = pic ? await blobToBase64(await shrinkImage(pic, 2000, 0.85)) : undefined;
       const r = await api<TurnResult>("/api/turn", { conceptId: concept.id, mode, prompt, response: text, imageBase64 });
       setPhoto(null);
       setProfile(r.profile);
-      if (r.newBadges.length) setBadges((b) => [...b, ...r.newBadges]);
       if (mode !== "reexplain") setScores((s) => [...s, r.grade.score]);
       else setScores((s) => [...s.slice(0, -1), Math.max(s[s.length - 1] ?? 0, r.grade.score)]);
 
@@ -219,7 +225,11 @@ function Study() {
     voice.stopSpeaking();
     setPhase("done");
     const avg = scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : 0;
-    if (!allProblems) voice.speak(scores.length ? `Session done. You averaged ${avg.toFixed(1)}. See you tomorrow.` : "Session done.");
+    if (!allProblems) voice.speak(scores.length ? `Session done. You averaged ${avg.toFixed(1)} out of 5.` : "Session done.");
+    // Today's session is a ranked match once it has three or more answers.
+    api<MatchResult>("/api/match")
+      .then(setMatch)
+      .catch(() => setMatch(null));
   }
 
   // ---------- Screens ----------
@@ -236,15 +246,13 @@ function Study() {
   if (queue.length === 0) {
     return (
       <Screen title="Study">
-        <section className="sticker p-6">
-          <h2 className="font-display text-2xl font-extrabold">Nothing is due right now.</h2>
-          <p className="mt-2 text-ink-soft">
-            That&apos;s the point of spacing it out. Concepts come back right when you&apos;re about to forget them.
-          </p>
-          <Link href="/add" className="btn btn-tang mt-5">
-            Add notes for an exam
-          </Link>
-        </section>
+        <p className="font-display text-2xl">Nothing is due right now.</p>
+        <p className="mt-2 max-w-[44ch] text-ink-soft">
+          Each topic comes back right before you&apos;d forget it. To study something new, add notes for an exam.
+        </p>
+        <Link href="/add" className="btn btn-tang mt-6">
+          Add notes
+        </Link>
       </Screen>
     );
   }
@@ -253,13 +261,12 @@ function Study() {
     return (
       <Screen>
         <div className="flex min-h-[70dvh] flex-col items-center justify-center text-center">
-          <p className="font-bold text-ink-soft">
-            {queue.length} practice problem{queue.length === 1 ? "" : "s"}
-          </p>
-          <h1 className="mt-1 font-display text-4xl font-extrabold leading-tight">Pencil out. Let&apos;s go.</h1>
+          <h1 className="font-display text-4xl font-medium leading-tight">
+            {queue.length} practice {plural(queue.length, "problem")}
+          </h1>
           <p className="mt-3 max-w-[32ch] text-ink-soft">
-            Bongo gives you a problem. Work it out, then type your answer or snap a photo of your work. You get the
-            full solution after each one.
+            Work each one on paper, then take a photo of your work or type your answer. You&apos;ll see the full solution
+            after each one.
           </p>
           <button onClick={begin} className="btn btn-tang mt-10 px-10 py-4 text-xl">
             Start
@@ -273,13 +280,14 @@ function Study() {
     return (
       <Screen>
         <div className="flex min-h-[70dvh] flex-col items-center justify-center text-center">
-          <p className="font-bold text-ink-soft">{queue.length} concepts due</p>
-          <h1 className="mt-1 font-display text-4xl font-extrabold leading-tight">Ready when you are.</h1>
+          <h1 className="font-display text-4xl font-medium leading-tight">
+            {queue.length} {plural(queue.length, "concept")} to explain
+          </h1>
           <p className="mt-3 max-w-[30ch] text-ink-soft">
-            Bongo asks, you explain out loud. Tap the drum to talk, tap it again when you&apos;re done.
+            Explain each one out loud. Tap the button to start talking, and tap it again when you&apos;re done.
           </p>
-          <button onClick={begin} className="drum mt-10 grid h-44 w-44 place-items-center" aria-label="Start the session">
-            <span className="font-display text-2xl font-extrabold text-[#1a0b38]">Start</span>
+          <button onClick={begin} className="drum mt-10 grid h-32 w-32 place-items-center" aria-label="Start the session">
+            <span className="font-display text-2xl font-medium">Start</span>
           </button>
           {voice.mode === "none" && (
             <p className="mt-6 max-w-[34ch] text-sm text-ink-soft">
@@ -295,42 +303,48 @@ function Study() {
     const avg = scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : 0;
     return (
       <Screen title="Session done">
-        <section className="rounded-[24px] border-[2.5px] border-line bg-mint p-6 text-[#03261b] shadow-[4px_4px_0_var(--line)]">
-          <p className="font-bold">You averaged</p>
-          <p className="font-display text-6xl font-extrabold leading-none">{avg.toFixed(1)} / 5</p>
-          <p className="mt-2">
-            across {scores.length} {allProblems ? "problem" : "concept"}
-            {scores.length === 1 ? "" : "s"}.
+        <div className="flex items-center gap-5">
+          <PenMark good={avg >= 4} size="lg">
+            {avg.toFixed(1)}
+          </PenMark>
+          <p className="font-display text-2xl leading-snug">
+            out of 5, across <Hl draw>{scores.length} {plural(scores.length, allProblems ? "problem" : "concept")}</Hl>.
           </p>
-          {profile && (
-            <div className="mt-4 flex items-center gap-2">
-              <span className="rounded-full border-2 border-line bg-card px-3 py-1 font-display text-sm font-extrabold text-ink">
-                {profile.streak_days} day streak
+        </div>
+
+        <section className="mt-6 border-y border-line py-4" aria-live="polite">
+          {match === null ? (
+            <Thinking label="Rating today's match" />
+          ) : !match.recorded ? (
+            <p className="text-ink-soft">
+              Answer {match.needed - match.items} more today to play a ranked match.
+            </p>
+          ) : (
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <p className="font-bold">
+                  {match.placement
+                    ? `Placement match ${Math.min(match.matches_played, PLACEMENT_MATCHES)} of ${PLACEMENT_MATCHES}`
+                    : match.rerated
+                      ? "Today's match, updated"
+                      : "Today's match"}
+                </p>
+                <div className="mt-1">
+                  <RankBadge mmr={match.mmr} matches={match.matches_played} />
+                </div>
+              </div>
+              <span className={`pop-in font-hand text-6xl leading-none ${match.delta >= 0 ? "text-pen-green" : "text-pen"}`}>
+                {match.delta >= 0 ? "+" : "−"}
+                <CountUp value={Math.abs(match.delta)} />
               </span>
-              <TierChip tier={profile.tier} />
             </div>
           )}
         </section>
-        {badges.length > 0 && (
-          <section className="sticker mt-5 p-5">
-            <h2 className="font-display text-xl font-extrabold">New badge{badges.length > 1 ? "s" : ""}</h2>
-            <ul className="mt-3 space-y-2">
-              {badges.map((b) => (
-                <li key={b} className="flex items-center gap-3">
-                  <span
-                    className="grid h-11 w-11 place-items-center rounded-full border-[2.5px] border-line font-display font-extrabold"
-                    style={{ background: BADGES[b]?.color }}
-                  >
-                    {BADGES[b]?.glyph}
-                  </span>
-                  <span>
-                    <b className="font-display">{BADGES[b]?.name ?? b}</b>
-                    <span className="block text-sm text-ink-soft">{BADGES[b]?.how}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
+
+        {profile && (
+          <p className="mt-4 text-sm text-ink-soft">
+            <b className="text-red">{profile.streak_days}</b> {plural(profile.streak_days, "day")} in a row.
+          </p>
         )}
         <div className="mt-5 flex gap-3">
           <Link href="/home" className="btn btn-tang flex-1">
@@ -389,15 +403,19 @@ function Study() {
           <p className="text-sm font-bold text-ink-soft">
             {quiet ? "Practice problem" : mode === "quiz" ? "Quiz" : mode === "reexplain" ? "Try again" : "Explain"}
           </p>
-          <h1 className="font-display text-2xl font-extrabold leading-tight">{concept?.title}</h1>
+          <h1 className="font-display text-2xl font-medium leading-tight">{concept?.title}</h1>
         </div>
 
         {/* Conversation */}
         <section className={`mt-4 flex-1 space-y-3 ${quiet ? "pb-96" : "pb-72"}`} aria-live="polite">
           {msgs.map((m, i) =>
             m.who === "me" ? (
-              <div key={i} className="ml-10 rounded-[18px] rounded-br-md border-[2.5px] border-line bg-grape px-4 py-3 text-white">
-                <MathText text={m.text} />
+              <div key={i} className="ml-10 rounded-xl rounded-br-sm border border-line bg-blue px-4 py-3 text-(--blue-ink)">
+                {m.image && (
+                  // eslint-disable-next-line @next/next/no-img-element -- local object URL of the student's photo
+                  <img src={m.image} alt="Photo of my work" className="mb-2 max-h-64 w-full rounded-xl border-2 border-line object-contain bg-white" />
+                )}
+                {m.text ? <MathText text={m.text} /> : m.image ? null : <p>(no answer)</p>}
               </div>
             ) : m.problem && m.kind === "prompt" ? (
               <div key={i} className="sticker p-5">
@@ -405,7 +423,7 @@ function Study() {
                 <MathText text={m.text} className="text-lg leading-relaxed" />
               </div>
             ) : m.problem && m.kind === "feedback" ? (
-              <div key={i} className="rounded-[18px] border-[2.5px] border-line bg-card px-4 py-3">
+              <div key={i} className="rounded-xl border border-line bg-card px-4 py-3">
                 {m.score !== undefined && <ScorePips score={m.score} />}
                 <MathText text={m.text} />
                 {m.answer && (
@@ -416,7 +434,7 @@ function Study() {
                 )}
                 {m.solution && (
                   <details className="mt-3" open={(m.score ?? 5) <= 3}>
-                    <summary className="cursor-pointer font-display font-extrabold">Worked solution</summary>
+                    <summary className="cursor-pointer font-bold">Worked solution</summary>
                     <MathText text={m.solution} className="mt-2 leading-relaxed" />
                   </details>
                 )}
@@ -424,8 +442,8 @@ function Study() {
             ) : (
               <div
                 key={i}
-                className={`mr-6 rounded-[18px] rounded-bl-md border-[2.5px] border-line px-4 py-3 ${
-                  m.kind === "lesson" ? "bg-sun text-[#2a1d00]" : "bg-card"
+                className={`mr-6 rounded-xl rounded-bl-sm border border-line px-4 py-3 ${
+                  m.kind === "lesson" ? "bg-sun" : "bg-card"
                 }`}
               >
                 {m.score !== undefined && <ScorePips score={m.score} />}
@@ -435,12 +453,12 @@ function Study() {
             )
           )}
           {phase === "listening" && (
-            <p className="ml-10 rounded-[18px] rounded-br-md border-[2.5px] border-dashed border-line px-4 py-3 text-ink-soft">
+            <p className="ml-10 rounded-xl rounded-br-sm border border-dashed border-line px-4 py-3 text-ink-soft">
               {voice.interim || "Listening…"}
             </p>
           )}
           {(phase === "grading" || phase === "loading") && (
-            <div className="mr-6 rounded-[18px] border-[2.5px] border-line bg-card px-4 py-3">
+            <div className="mr-6 rounded-xl border border-line bg-card px-4 py-3">
               <Thinking label={phase === "grading" ? (quiet ? "Checking your work" : "Checking") : quiet ? "Writing a problem" : "Thinking"} />
             </div>
           )}
@@ -456,9 +474,9 @@ function Study() {
           draft={draft}
           setDraft={setDraft}
           photo={photo}
-          setPhoto={setPhoto}
           answerBox={answerBox}
           onCheck={() => submit(draft.trim())}
+          onPhoto={(pic) => submit(draft.trim(), pic)}
           onNext={goNext}
           isLast={!!queue && index >= queue.length - 1}
         />
@@ -521,7 +539,7 @@ function Study() {
             >
               <span className="drum-ring" />
               <span className="drum-ring two" />
-              <span className={`font-display text-lg font-extrabold ${drumState === "speaking" ? "text-white" : "text-[#1a0b38]"}`}>
+              <span className="font-display text-lg font-medium">
                 {drumLabel}
               </span>
             </button>
@@ -568,9 +586,9 @@ function ProblemDock({
   draft,
   setDraft,
   photo,
-  setPhoto,
   answerBox,
   onCheck,
+  onPhoto,
   onNext,
   isLast,
 }: {
@@ -578,13 +596,20 @@ function ProblemDock({
   draft: string;
   setDraft: (v: string) => void;
   photo: Blob | null;
-  setPhoto: (b: Blob | null) => void;
   answerBox: React.RefObject<HTMLTextAreaElement | null>;
   onCheck: () => void;
+  onPhoto: (pic: Blob) => void;
   onNext: () => void;
   isLast: boolean;
 }) {
-  const photoInput = useRef<HTMLInputElement>(null);
+  const cameraInput = useRef<HTMLInputElement>(null);
+  const libraryInput = useRef<HTMLInputElement>(null);
+
+  function picked(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // so the same photo can be picked again
+    if (file) onPhoto(file);
+  }
 
   function insert(snippet: string) {
     const el = answerBox.current;
@@ -619,6 +644,27 @@ function ProblemDock({
           </div>
         ) : phase === "ready" || phase === "grading" ? (
           <div>
+            {/* One tap: open the camera, take the photo, it's sent for grading right away. */}
+            <input ref={cameraInput} type="file" accept="image/*" capture="environment" className="sr-only" onChange={picked} />
+            <input ref={libraryInput} type="file" accept="image/*" className="sr-only" onChange={picked} />
+            <button
+              className="btn btn-tang w-full py-3 text-lg"
+              onClick={() => cameraInput.current?.click()}
+              disabled={phase === "grading"}
+            >
+              {phase === "grading" ? "Checking your work…" : "Take a photo of my work"}
+            </button>
+            <div className="mb-3 mt-1.5 flex justify-center gap-1 text-sm text-ink-soft">
+              <span>Already took one?</span>
+              <button
+                className="font-bold underline"
+                onClick={() => libraryInput.current?.click()}
+                disabled={phase === "grading"}
+              >
+                Choose from photos
+              </button>
+            </div>
+            <p className="mb-1.5 text-xs font-bold text-ink-soft">Or type it</p>
             <div className="-mx-1 mb-2 flex gap-1.5 overflow-x-auto px-1 pb-1" role="toolbar" aria-label="Math symbols">
               {SYMBOLS.map(([label, snippet]) => (
                 <button
@@ -635,8 +681,8 @@ function ProblemDock({
             </div>
             <textarea
               ref={answerBox}
-              className="field min-h-24"
-              placeholder="Your answer and steps. Tap a symbol for math, or snap a photo of your work."
+              className="field min-h-20"
+              placeholder="Your answer and steps. Tap a symbol for math."
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               aria-label="Your answer"
@@ -652,22 +698,7 @@ function ProblemDock({
               </div>
             )}
             <div className="mt-2 flex items-center gap-2">
-              <input
-                ref={photoInput}
-                type="file"
-                accept="image/*"
-                capture="environment"
-                className="sr-only"
-                onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
-              />
-              <button
-                className="btn btn-plain px-4 py-2 text-sm"
-                onClick={() => (photo ? setPhoto(null) : photoInput.current?.click())}
-                disabled={phase === "grading"}
-              >
-                {photo ? "Remove photo" : "Snap my work"}
-              </button>
-              <button className="px-2 text-sm font-bold text-ink-soft" onClick={onNext} disabled={phase === "grading"}>
+              <button className="px-1 text-sm font-bold text-ink-soft" onClick={onNext} disabled={phase === "grading"}>
                 Skip
               </button>
               <button
@@ -675,7 +706,7 @@ function ProblemDock({
                 disabled={phase === "grading" || (!draft.trim() && !photo)}
                 onClick={onCheck}
               >
-                {phase === "grading" ? "Checking…" : "Check my work"}
+                {phase === "grading" ? "Checking…" : "Check typed answer"}
               </button>
             </div>
           </div>
@@ -685,17 +716,15 @@ function ProblemDock({
   );
 }
 
+/** The grade, circled in pen in the corner of the feedback, like a marked test. */
 function ScorePips({ score }: { score: number }) {
+  const note = score >= 5 ? "Perfect" : score >= 4 ? "Nice work" : score >= 3 ? "Close" : "Let's fix this";
   return (
-    <div className="mb-1.5 flex items-center gap-1" aria-label={`${score} out of 5`}>
-      {[1, 2, 3, 4, 5].map((n) => (
-        <span
-          key={n}
-          className="h-3.5 w-3.5 rounded-full border-2 border-line"
-          style={{ background: n <= score ? (score >= 4 ? "var(--mint)" : score >= 3 ? "var(--sun)" : "var(--pink)") : "transparent" }}
-        />
-      ))}
-      <span className="ml-1 font-display text-sm font-extrabold">{score}/5</span>
+    <div className="mb-2 flex items-center justify-between gap-3" aria-label={`${score} out of 5`}>
+      <span className={`font-hand text-2xl leading-none ${score >= 4 ? "text-pen-green" : "text-pen"}`}>{note}</span>
+      <PenMark good={score >= 4} size="sm">
+        {score}/5
+      </PenMark>
     </div>
   );
 }

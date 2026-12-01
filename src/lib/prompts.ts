@@ -144,6 +144,29 @@ ${MATH_RULES}
 Respond with ONLY valid JSON: {"problem": ""}`;
 }
 
+export function practiceTestPrompt(courseName: string, slots: Concept[]) {
+  const list = slots
+    .map(
+      (c, i) => `${i + 1}. ${c.title}
+   What it asks: ${c.summary}
+   Solution steps: ${JSON.stringify(c.key_points)}
+   Example from class: "${c.source_excerpt}"`
+    )
+    .join("\n");
+  return `Write a timed practice exam for a college student in ${courseName}. Write exactly ${slots.length} problems, one for each numbered problem type below, in the same order.
+
+${list}
+
+Rules:
+- Exam difficulty, like a real midterm or final. New numbers and scenarios, not the class examples.
+- Each problem stands alone, states exactly what to find, and has a clean, checkable answer. Under 90 words each.
+- No hints, no answers, no point values.
+
+${MATH_RULES}
+
+Respond with ONLY valid JSON: {"problems": [${slots.map(() => '""').join(", ")}]}`;
+}
+
 export function gradePrompt(c: Concept, question: string, response: string, mode: string) {
   const what =
     mode === "quiz"

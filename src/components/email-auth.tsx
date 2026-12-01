@@ -31,7 +31,7 @@ export function EmailAuth() {
     const cleanEmail = email.trim().toLowerCase();
     if (!cleanEmail.includes("@")) return setError("That email doesn't look right.");
     if (password.length < 8) return setError("Your password needs at least 8 characters.");
-    if (mode === "signup" && name.trim().length < 2) return setError("Tell Bongo your name first.");
+    if (mode === "signup" && name.trim().length < 2) return setError("Enter your name.");
 
     setBusy(true);
     const sb = supabaseBrowser();
@@ -73,12 +73,12 @@ export function EmailAuth() {
     // Email confirmation is on: show the notice and flip to sign-in for when they come back.
     setMode("signin");
     setPassword("");
-    setNotice(`Almost there. Check ${cleanEmail} for a link to confirm your account, then come back and sign in.`);
+    setNotice(`Check ${cleanEmail} for a link to confirm your account, then sign in here.`);
   }
 
   return (
-    <form onSubmit={submit} className="sticker space-y-3 p-4" noValidate>
-      <div className="grid grid-cols-2 gap-2" role="tablist" aria-label="Account">
+    <form onSubmit={submit} className="space-y-3" noValidate>
+      <div className="mb-4 grid grid-cols-2 gap-4" role="tablist" aria-label="Account">
         {(["signup", "signin"] as const).map((m) => (
           <button
             key={m}
@@ -86,9 +86,9 @@ export function EmailAuth() {
             role="tab"
             aria-selected={mode === m}
             onClick={() => switchTo(m)}
-            className={`btn w-full ${mode === m ? "btn-grape" : "btn-plain"}`}
+            className={`w-full border-b-2 pb-2 text-left font-bold ${mode === m ? "border-blue text-ink" : "border-transparent text-ink-soft"}`}
           >
-            {m === "signup" ? "New here" : "Sign in"}
+            {m === "signup" ? "Create account" : "Sign in"}
           </button>
         ))}
       </div>
@@ -132,16 +132,16 @@ export function EmailAuth() {
       </label>
 
       <button type="submit" className="btn btn-tang w-full text-lg" disabled={busy}>
-        {busy ? "One sec…" : mode === "signup" ? "Create my account" : "Sign in"}
+        {busy ? "Working…" : mode === "signup" ? "Create account" : "Sign in"}
       </button>
 
       {error && (
-        <p className="text-sm font-bold text-pink" role="alert">
+        <p className="text-sm text-red" role="alert">
           {error}
         </p>
       )}
       {notice && (
-        <p className="text-sm font-bold" role="status">
+        <p className="text-sm" role="status">
           {notice}
         </p>
       )}

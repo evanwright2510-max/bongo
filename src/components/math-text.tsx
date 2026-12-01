@@ -40,8 +40,8 @@ export function splitMath(text: string): Piece[] {
     if (!p.math || !p.display) continue;
     const prev = out[i - 1];
     const next = out[i + 1];
-    if (prev && !prev.math) prev.text = prev.text.replace(/[ \t]*\n$/, "");
-    if (next && !next.math) next.text = next.text.replace(/^[ \t]*\n/, "");
+    if (prev && !prev.math) prev.text = prev.text.replace(/[ \t]*\n?[ \t]*$/, "");
+    if (next && !next.math) next.text = next.text.replace(/^[ \t]*\n?[ \t]*/, "");
   }
   return out.filter((p) => p.math || p.text.length > 0);
 }

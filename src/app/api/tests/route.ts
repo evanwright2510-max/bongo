@@ -1,6 +1,6 @@
 import { errorResponse, HttpError, requireUserId, supabaseAdmin } from "@/lib/supabase/server";
 
-/** Logs a real test score, then refreshes rank and badges. */
+/** Logs a real test score. */
 export async function POST(req: Request) {
   try {
     const userId = await requireUserId();
@@ -31,11 +31,8 @@ export async function POST(req: Request) {
     });
     if (error) throw error;
 
-    const { data: before } = await admin.from("badges").select("code").eq("user_id", userId);
     await admin.rpc("refresh_profile", { p_user: userId });
-    const { data: after } = await admin.from("badges").select("code").eq("user_id", userId);
-    const had = new Set((before ?? []).map((x) => x.code));
-    return Response.json({ newBadges: (after ?? []).map((x) => x.code).filter((c) => !had.has(c)) });
+    return Response.json({ ok: true });
   } catch (e) {
     return errorResponse(e);
   }

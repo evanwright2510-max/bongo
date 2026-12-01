@@ -5,13 +5,19 @@ export const maxDuration = 300;
 
 /**
  * Two daily jobs (see vercel.json):
- *  ?type=due    morning: "4 concepts due today, about 12 minutes"
- *  ?type=streak evening: streak-saver for anyone who studied yesterday but not today
+ *  ?type=due    morning: "4 due today, about 12 minutes", and missed-day rank decay for everyone placed
+ *  ?type=streak evening: streak reminder for anyone who studied yesterday but not today
  */
 export async function GET(req: Request) {
   if (!cronAuthorized(req)) return new Response("Unauthorized", { status: 401 });
   const type = new URL(req.url).searchParams.get("type") === "streak" ? "streak" : "due";
   const admin = supabaseAdmin();
+
+  if (type === "due") {
+    // Missed days cost rank points even for people without notifications, so the board stays honest.
+    const { data: placed } = await admin.from("profiles").select("id").gte("matches_played", 5);
+    for (const p of placed ?? []) await admin.rpc("apply_rank_decay", { p_user: p.id });
+  }
 
   const { data: subs } = await admin.from("push_subscriptions").select("user_id");
   const userIds = [...new Set((subs ?? []).map((s) => s.user_id))];
@@ -35,8 +41,8 @@ export async function GET(req: Request) {
       if (!count) continue;
       const minutes = Math.max(5, Math.min(30, count * 2));
       sent += await pushToUser(userId, {
-        title: `${count} concept${count === 1 ? "" : "s"} due today`,
-        body: `About ${minutes} minutes. Knock it out between classes.`,
+        title: `${count} due today`,
+        body: `About ${minutes} minutes.`,
         url: "/study",
         tag: "due",
       });
@@ -44,8 +50,8 @@ export async function GET(req: Request) {
       const yesterday = new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date(Date.now() - 86_400_000));
       if (!p || p.streak_days < 1 || p.last_study_date === today || p.last_study_date !== yesterday) continue;
       sent += await pushToUser(userId, {
-        title: `Your ${p.streak_days}-day streak ends at midnight`,
-        body: "One quick explain keeps it alive. Two minutes.",
+        title: `${p.streak_days}-day streak`,
+        body: "Study before midnight to keep it.",
         url: "/study",
         tag: "streak",
       });
