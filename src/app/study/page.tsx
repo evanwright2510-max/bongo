@@ -6,7 +6,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { api, getDueQueue, type ConceptRow } from "@/lib/data";
 import { useVoice } from "@/lib/voice";
 import { blobToBase64, shrinkImage } from "@/lib/media";
-import { ErrorNote, RankBadge, Screen, Thinking } from "@/components/ui";
+import { CountUp, ErrorNote, Hl, PenMark, RankBadge, Screen, Thinking } from "@/components/ui";
 import type { MatchResult } from "@/app/api/match/route";
 import { PLACEMENT_MATCHES } from "@/lib/ranks";
 import { plural } from "@/lib/words";
@@ -303,10 +303,14 @@ function Study() {
     const avg = scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : 0;
     return (
       <Screen title="Session done">
-        <p className="font-display text-[1.9rem] leading-snug">
-          You averaged <span className="tabular">{avg.toFixed(1)}</span> out of 5 on {scores.length}{" "}
-          {plural(scores.length, allProblems ? "problem" : "concept")}.
-        </p>
+        <div className="flex items-center gap-5">
+          <PenMark good={avg >= 4} size="lg">
+            {avg.toFixed(1)}
+          </PenMark>
+          <p className="font-display text-2xl leading-snug">
+            out of 5, across <Hl draw>{scores.length} {plural(scores.length, allProblems ? "problem" : "concept")}</Hl>.
+          </p>
+        </div>
 
         <section className="mt-6 border-y border-line py-4" aria-live="polite">
           {match === null ? (
@@ -329,9 +333,9 @@ function Study() {
                   <RankBadge mmr={match.mmr} matches={match.matches_played} />
                 </div>
               </div>
-              <span className={`tabular font-display text-4xl font-medium ${match.delta >= 0 ? "text-green" : "text-red"}`}>
+              <span className={`pop-in font-hand text-6xl leading-none ${match.delta >= 0 ? "text-pen-green" : "text-pen"}`}>
                 {match.delta >= 0 ? "+" : "−"}
-                {Math.abs(match.delta)}
+                <CountUp value={Math.abs(match.delta)} />
               </span>
             </div>
           )}
@@ -712,17 +716,15 @@ function ProblemDock({
   );
 }
 
+/** The grade, circled in pen in the corner of the feedback, like a marked test. */
 function ScorePips({ score }: { score: number }) {
+  const note = score >= 5 ? "Perfect" : score >= 4 ? "Nice work" : score >= 3 ? "Close" : "Let's fix this";
   return (
-    <div className="mb-1.5 flex items-center gap-1" aria-label={`${score} out of 5`}>
-      {[1, 2, 3, 4, 5].map((n) => (
-        <span
-          key={n}
-          className="h-3.5 w-3.5 rounded-full border-2 border-line"
-          style={{ background: n <= score ? (score >= 4 ? "var(--mint)" : score >= 3 ? "var(--sun)" : "var(--pink)") : "transparent" }}
-        />
-      ))}
-      <span className="ml-1 text-sm font-bold">{score}/5</span>
+    <div className="mb-2 flex items-center justify-between gap-3" aria-label={`${score} out of 5`}>
+      <span className={`font-hand text-2xl leading-none ${score >= 4 ? "text-pen-green" : "text-pen"}`}>{note}</span>
+      <PenMark good={score >= 4} size="sm">
+        {score}/5
+      </PenMark>
     </div>
   );
 }

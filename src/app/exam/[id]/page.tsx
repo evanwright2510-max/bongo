@@ -7,7 +7,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { api, localToday, whenLabel, type ConceptRow, type Exam } from "@/lib/data";
 import { readiness } from "@/lib/readiness";
 import { plural, shortDate } from "@/lib/words";
-import { BeatTrack, ErrorNote, Screen, StrengthBar, Thinking } from "@/components/ui";
+import { BeatTrack, ErrorNote, Hl, ReadinessRing, Screen, StickyTab, StrengthBar, Squiggle, Thinking } from "@/components/ui";
 
 type Session = { scheduled_for: string; completed_at: string | null; target_minutes: number };
 type Result = { id: string; score_percent: number; taken_on: string };
@@ -115,8 +115,12 @@ export default function ExamPage() {
         <Link href="/home" className="text-sm text-ink-soft">
           Home
         </Link>
-        <p className="mt-4 text-ink-soft">{exam.courses?.name}</p>
-        <h1 className="font-display text-4xl font-medium leading-tight">{exam.title}</h1>
+        <div className="mt-4 flex items-center gap-3">
+          <StickyTab name={exam.courses?.name ?? exam.title} id={exam.course_id} />
+          <p className="text-ink-soft">{exam.courses?.name}</p>
+        </div>
+        <h1 className="mt-3 font-display text-4xl font-medium leading-tight">{exam.title}</h1>
+        <Squiggle width={160} />
         <p className="mt-1">
           {shortDate(exam.exam_date)}, {whenLabel(exam.exam_date).toLowerCase()}
         </p>
@@ -124,14 +128,16 @@ export default function ExamPage() {
 
       {/* Readiness */}
       <section className="border-y border-line py-5">
-        <p className="font-display text-5xl font-medium">
-          <span className="tabular">{r.percent}%</span> <span className="text-2xl text-ink-soft">ready</span>
-        </p>
-        <p className="mt-1 text-sm text-ink-soft">
-          {r.studied} of {r.total} {plural(r.total, noun)} studied
-        </p>
-        <div className="mt-3 h-1 overflow-hidden rounded-full bg-rule">
-          <div className="h-full rounded-full bg-blue" style={{ width: `${Math.max(2, r.percent)}%` }} />
+        <div className="flex items-center gap-5">
+          <ReadinessRing percent={r.percent} size={88} />
+          <div>
+            <p className="font-display text-3xl font-medium">
+              <Hl draw>{r.percent}% ready</Hl>
+            </p>
+            <p className="mt-1 text-sm text-ink-soft">
+              {r.studied} of {r.total} {plural(r.total, noun)} studied
+            </p>
+          </div>
         </div>
         {r.weakest.length > 0 && r.percent < 100 && (
           <div className="mt-4">

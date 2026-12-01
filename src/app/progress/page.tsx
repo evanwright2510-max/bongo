@@ -5,7 +5,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { getProfile, type Profile } from "@/lib/data";
 import { PLACEMENT_MATCHES, ROMAN, rankFor } from "@/lib/ranks";
 import { plural, shortDate } from "@/lib/words";
-import { RankEmblem, Screen, Thinking } from "@/components/ui";
+import { Hl, RankEmblem, Screen, Tally, Thinking } from "@/components/ui";
 
 type Row = { place: number; display_name: string; school: string | null; mmr: number; streak_days: number; is_me: boolean };
 type Match = { played_on: string; kind: "session" | "missed"; items: number; avg_score: number | null; delta: number; placement: boolean };
@@ -53,7 +53,9 @@ export default function RankPage() {
     <Screen title="Rank">
       {/* Current rank */}
       <section className="flex items-center gap-5">
-        <RankEmblem info={info} size={88} />
+        <span className="pop-in">
+          <RankEmblem info={info} size={96} shine />
+        </span>
         <div>
           {info.placed ? (
             <>
@@ -75,6 +77,10 @@ export default function RankPage() {
         </div>
       </section>
 
+      {info.placed && info.next && (
+        <DivisionMeter mmr={p.mmr} info={info} />
+      )}
+
       <p className="mt-5 max-w-[60ch] text-[15px] leading-relaxed text-ink-soft">
         {info.placed
           ? info.toNextDivision
@@ -89,16 +95,16 @@ export default function RankPage() {
       </p>
 
       {/* Streak */}
-      <section className="mt-8 flex items-baseline gap-3 border-y border-line py-4">
-        <span className={`tabular font-display text-4xl font-medium ${p.streak_days ? "text-red" : "text-ink-soft"}`}>
-          {p.streak_days}
-        </span>
-        <span>
-          <b>{plural(p.streak_days, "day")} in a row</b>
-          <span className="block text-sm text-ink-soft">
-            Best {p.best_streak}. Miss a day and it goes back to zero.
+      <section className="mt-8 border-y border-line py-4">
+        <div className="flex items-center gap-4">
+          {p.streak_days > 0 ? <Tally n={p.streak_days} /> : <span className="font-hand text-4xl text-ink-soft">0</span>}
+          <span>
+            <b>
+              {p.streak_days} {plural(p.streak_days, "day")} in a row
+            </b>
+            <span className="block text-sm text-ink-soft">Best {p.best_streak}. Miss a day and it goes back to zero.</span>
           </span>
-        </span>
+        </div>
       </section>
 
       {/* Match history */}
@@ -121,7 +127,7 @@ export default function RankPage() {
                       : ""}
                   </span>
                 </span>
-                <span className={`tabular font-bold ${m.delta >= 0 ? "text-green" : "text-red"}`}>
+                <span className={`font-hand text-3xl leading-none ${m.delta >= 0 ? "text-pen-green" : "text-pen"}`}>
                   {m.delta >= 0 ? "+" : "−"}
                   {Math.abs(m.delta)}
                 </span>
@@ -149,7 +155,7 @@ export default function RankPage() {
                   <RankEmblem info={ri} size={24} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-bold">
-                      {r.display_name}
+                      {r.place <= 3 ? <Hl>{r.display_name}</Hl> : r.display_name}
                       {r.is_me && <span className="font-normal text-ink-soft"> (you)</span>}
                     </span>
                     <span className="block truncate text-xs text-ink-soft">
@@ -190,3 +196,27 @@ export default function RankPage() {
     </Screen>
   );
 }
+
+/** Progress through the current rank's four divisions, with the next rank's emblem at the end. */
+function DivisionMeter({ mmr, info }: { mmr: number; info: ReturnType<typeof rankFor> }) {
+  const next = info.next!;
+  const span = next.min - info.rank.min;
+  const pct = Math.max(0, Math.min(100, ((mmr - info.rank.min) / span) * 100));
+  const nextInfo = rankFor(next.min, PLACEMENT_MATCHES);
+  return (
+    <div className="mt-6 flex items-center gap-3" aria-label={`${Math.round(pct)}% of the way to ${next.name}`}>
+      <div className="relative h-2.5 flex-1 rounded-full bg-rule">
+        <div className="h-full rounded-full bg-blue transition-[width] duration-700" style={{ width: `${pct}%` }} />
+        {[25, 50, 75].map((x) => (
+          <span key={x} className="absolute top-1/2 h-4 w-px -translate-y-1/2 bg-paper" style={{ left: `${x}%` }} />
+        ))}
+      </div>
+      <span className="flex items-center gap-1 text-xs text-ink-soft">
+        <RankEmblem info={nextInfo} size={22} />
+        {next.name}
+      </span>
+    </div>
+  );
+}
+
+

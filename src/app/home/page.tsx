@@ -6,7 +6,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { getDueQueue, getProfile, localToday, whenLabel, type ConceptRow, type Exam, type Profile } from "@/lib/data";
 import { readiness, type ReadinessItem } from "@/lib/readiness";
 import { capitalize, greeting, plural, shortDate, spell } from "@/lib/words";
-import { BeatTrack, RankBadge, Screen, Thinking, Wordmark } from "@/components/ui";
+import { BeatTrack, Hl, RankBadge, ReadinessRing, Screen, StickyTab, Tally, Thinking, Wordmark } from "@/components/ui";
 import { PushPrompt } from "@/components/push";
 
 type Session = { exam_id: string; scheduled_for: string; completed_at: string | null };
@@ -83,22 +83,34 @@ export default function Home() {
           <section aria-label="Today">
             <p className="ruled font-display text-[1.9rem] text-ink">
               {first ? `${greeting()}, ${first}.` : `${greeting()}.`}{" "}
-              {due.length > 0
-                ? `${capitalize(spell(due.length))} ${plural(due.length, noun)} today, about ${spell(minutes)} minutes.`
-                : "You're caught up for today. Reviews come back right before you'd forget them."}
+              {due.length > 0 ? (
+                <>
+                  <Hl draw>
+                    {capitalize(spell(due.length))} {plural(due.length, noun)}
+                  </Hl>{" "}
+                  today, about {spell(minutes)} minutes.
+                </>
+              ) : (
+                <>
+                  You&apos;re <Hl draw>caught up</Hl> for today. Reviews come back right before you&apos;d forget them.
+                </>
+              )}
             </p>
             {due.length > 0 && (
               <Link href="/study" className="btn btn-tang mt-6 w-full text-lg">
                 {studiedToday ? "Keep going" : "Start today's session"}
               </Link>
             )}
-            <p className="mt-3 text-sm text-ink-soft">
-              {streak === 0
-                ? "Study today to start a streak."
-                : studiedToday
-                  ? `${streak}-day streak. Today counts.`
-                  : `Study today to keep your ${streak}-day streak.`}
-            </p>
+            <div className="mt-4 flex items-center gap-3">
+              {streak > 0 && <Tally n={streak} />}
+              <p className="text-sm text-ink-soft">
+                {streak === 0
+                  ? "Study today to start a streak."
+                  : studiedToday
+                    ? `${streak}-day streak. Today counts.`
+                    : `Study today to keep your ${streak}-day streak.`}
+              </p>
+            </div>
           </section>
 
           <section className="mt-10">
@@ -111,30 +123,25 @@ export default function Home() {
                 const r = readiness(items.filter((c) => c.exam_id === ex.id));
                 return (
                   <li key={ex.id}>
-                    <Link href={`/exam/${ex.id}`} className="block py-4">
-                      <div className="flex items-baseline justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="text-sm text-ink-soft">{ex.courses?.name}</p>
-                          <h3 className="truncate font-display text-xl font-medium">{ex.title}</h3>
-                        </div>
-                        <div className="shrink-0 text-right">
-                          <p className="text-sm font-bold">{shortDate(ex.exam_date)}</p>
-                          <p className="text-xs text-ink-soft">{whenLabel(ex.exam_date)}</p>
-                        </div>
+                    <Link href={`/exam/${ex.id}`} className="flex items-center gap-4 py-4">
+                      <StickyTab name={ex.courses?.name ?? ex.title} id={ex.course_id} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm text-ink-soft">{ex.courses?.name}</p>
+                        <h3 className="truncate font-display text-xl font-medium">{ex.title}</h3>
+                        <p className="text-sm">
+                          <b>{shortDate(ex.exam_date)}</b>
+                          <span className="text-ink-soft">, {whenLabel(ex.exam_date).toLowerCase()}</span>
+                        </p>
+                        {plan.length > 0 && (
+                          <div className="mt-2">
+                            <BeatTrack days={plan} />
+                          </div>
+                        )}
                       </div>
-                      <div className="mt-3 flex items-center gap-3">
-                        <div className="h-1 flex-1 overflow-hidden rounded-full bg-rule">
-                          <div className="h-full rounded-full bg-blue" style={{ width: `${Math.max(2, r.percent)}%` }} />
-                        </div>
-                        <span className="tabular w-20 text-right text-sm">
-                          <b>{r.percent}%</b> ready
-                        </span>
+                      <div className="shrink-0 text-center">
+                        <ReadinessRing percent={r.percent} />
+                        <p className="text-[11px] text-ink-soft">ready</p>
                       </div>
-                      {plan.length > 0 && (
-                        <div className="mt-3">
-                          <BeatTrack days={plan} />
-                        </div>
-                      )}
                     </Link>
                   </li>
                 );

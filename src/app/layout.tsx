@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/newsreader/opsz.css";
 import "@fontsource-variable/source-sans-3/wght.css";
+import "@fontsource-variable/caveat/wght.css";
 import "./globals.css";
 
 export const metadata: Metadata = {

@@ -7,7 +7,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { api } from "@/lib/data";
 import { blobToBase64, shrinkImage } from "@/lib/media";
 import { plural } from "@/lib/words";
-import { ErrorNote, Thinking } from "@/components/ui";
+import { CountUp, ErrorNote, PenMark, Squiggle, Thinking } from "@/components/ui";
 import { MathText } from "@/components/math-text";
 
 type Problem = { concept_id: string; title: string; problem: string };
@@ -152,6 +152,7 @@ function Practice() {
           Back to exam
         </Link>
         <h1 className="mt-4 font-display text-4xl font-medium leading-tight">Timed practice exam</h1>
+        <Squiggle width={200} />
         <p className="mt-3 max-w-[46ch] text-ink-soft">
           New problems from this exam&apos;s material, weighted toward your weakest topics. Work on paper like it&apos;s
           the real thing. When you hand in, take a photo of each answer or type it.
@@ -214,12 +215,11 @@ function Practice() {
           Back to exam
         </Link>
         <h1 className="mt-4 font-display text-4xl font-medium">Practice exam</h1>
-        <section className="mt-4 border-y border-line py-5">
-          <p className="tabular font-display text-6xl font-medium leading-none">
-            {Math.round(score ?? 0)}
-            <span className="text-3xl">%</span>
-          </p>
-          <p className="mt-2 text-ink-soft">
+        <section className="mt-4 flex items-center gap-6 border-y border-line py-6">
+          <PenMark good={(score ?? 0) >= 80} size="lg">
+            <CountUp value={Math.round(score ?? 0)} />%
+          </PenMark>
+          <p className="text-ink-soft">
             {points} of {problems.length * 5} points across {problems.length} {plural(problems.length, "problem")}
           </p>
         </section>
@@ -233,9 +233,9 @@ function Practice() {
                   <p className="font-bold">
                     {i + 1}. <span className="font-normal text-ink-soft">{p.title}</span>
                   </p>
-                  <span className={`tabular shrink-0 font-bold ${(g?.score ?? 0) >= 4 ? "text-green" : (g?.score ?? 0) >= 3 ? "text-ink" : "text-red"}`}>
+                  <PenMark good={(g?.score ?? 0) >= 4} size="sm" draw={false}>
                     {g?.score ?? 0}/5
-                  </span>
+                  </PenMark>
                 </div>
                 <MathText text={p.problem} className="mt-2 leading-relaxed" />
                 {g && (

@@ -18,7 +18,7 @@ Pre-med students in gen chem, orgo, and bio. Inputs are lecture slide PDFs and p
 - Streak is strict daily (`refresh_profile`): miss a day and it resets.
 - Exam readiness (`lib/readiness.ts`): strength out of 5 per concept, weighted by importance, shown on Home and the exam page.
 - Timed practice exams (`/exam/[id]/practice`, `api/practice/*`, `practice_tests` table): generated problems, timer, photo or typed answers, graded 3 at a time.
-- Design: blue-book look. Newsreader serif for headlines and big numbers, Source Sans 3 for body, hairline borders, no shadows. Tokens in `globals.css`. Copy is plain and direct: no jokes, no exclamation marks.
+- Design: a marked-up blue book. Newsreader serif for headlines and big numbers, Source Sans 3 for body, hairline borders, no shadows. The fun lives in the marks, not the copy: yellow highlighter on key phrases (`Hl`), red/green pen circles on grades (`PenMark`, Caveat hand font), tally-mark streaks (`Tally`), a sticky-note color per class (`StickyTab`), readiness rings, pen squiggles under titles, shining rank emblems. Tokens in `globals.css`, components in `components/ui.tsx`. Copy is plain and direct: no jokes, no exclamation marks.
 - Reminders: web push from two daily Vercel crons (`vercel.json`, `api/cron/reminders`).
 
 ## Non-negotiable rules

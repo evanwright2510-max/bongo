@@ -13,6 +13,17 @@
   --red: #b8423a; /* streak, lost points, errors */
   --green: #2f6f4a; /* gained points, strong */
   --pencil: #ece4cc; /* highlighter for lessons */
+  --marker: #fbe27a; /* yellow highlighter swipe */
+  --pen: #c8352b; /* teacher's red pen */
+  --pen-green: #2f7d4f;
+  /* sticky-note tabs, one per class */
+  --sticky-1: #f7dc6f;
+  --sticky-2: #a8ddbf;
+  --sticky-3: #f4b6c2;
+  --sticky-4: #a9cbef;
+  --sticky-5: #c9b8ec;
+  --sticky-6: #f6c29a;
+  --sticky-ink: #1d2433;
   /* old names kept so every screen picks up the new palette */
   --grape: var(--blue);
   --tang: var(--blue);
@@ -34,6 +45,16 @@
     --red: #e3857c;
     --green: #8bc7a1;
     --pencil: #3a3523;
+    --marker: #d9b23a;
+    --pen: #ff7b6e;
+    --pen-green: #7fd3a0;
+    --sticky-1: #e9cf5c;
+    --sticky-2: #8fceab;
+    --sticky-3: #eba3b2;
+    --sticky-4: #93b9e6;
+    --sticky-5: #b6a3e2;
+    --sticky-6: #eeaf80;
+    --sticky-ink: #1d2433;
   }
 }
 
@@ -54,6 +75,10 @@
   --color-mint: var(--green);
   --color-sun: var(--pencil);
   --font-display: "Newsreader Variable", Georgia, serif;
+  --font-hand: "Caveat Variable", "Bradley Hand", cursive;
+  --color-marker: var(--marker);
+  --color-pen: var(--pen);
+  --color-pen-green: var(--pen-green);
   --font-sans: "Source Sans 3 Variable", system-ui, sans-serif;
 }
 
@@ -169,6 +194,74 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .drum-ring, .thinking-dots span { animation: none !important; }
   .drum[data-state="listening"] .drum-ring { opacity: 0.6; }
+}
+
+/* ---------- The marked-up notebook ---------- */
+
+/* Handwriting, for the red-pen marks only (scores, tallies, margin notes). */
+.font-hand {
+  font-family: var(--font-hand);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+/* Yellow highlighter swipe behind a phrase. Slightly uneven, like a real marker. */
+.hl {
+  background-image: linear-gradient(100deg, transparent 0.3em, var(--marker) 0.4em, var(--marker) calc(100% - 0.3em), transparent calc(100% - 0.15em));
+  background-size: 100% 0.62em;
+  background-position: 0 72%;
+  background-repeat: no-repeat;
+  padding: 0 0.12em;
+  margin: 0 -0.06em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.hl-draw { animation: hl-draw 700ms 250ms cubic-bezier(0.3, 0.7, 0.3, 1) both; }
+/* On dark paper a full swipe turns muddy, so it becomes a bright marker underline. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .hl { background-size: 100% 0.2em; background-position: 0 94%; }
+  :root:not([data-theme="light"]) .hl-draw { animation-name: hl-draw-dark; }
+}
+@keyframes hl-draw-dark {
+  from { background-size: 0% 0.2em; }
+  to { background-size: 100% 0.2em; }
+}
+@keyframes hl-draw {
+  from { background-size: 0% 0.62em; }
+  to { background-size: 100% 0.62em; }
+}
+
+/* Pen strokes that draw themselves once (grade circles, squiggles). */
+.pen-draw path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: pen-draw 650ms 150ms ease-out forwards;
+}
+@keyframes pen-draw { to { stroke-dashoffset: 0; } }
+
+/* Sticky-note tab for a class */
+.sticky {
+  color: var(--sticky-ink);
+  border-radius: 4px 4px 10px 4px;
+  box-shadow: inset 0 -6px 8px -6px rgba(0, 0, 0, 0.18);
+  transform: rotate(-2.5deg);
+}
+
+/* Rank emblem: a slow shimmer across the metal */
+.emblem-shine { animation: shine 3.6s ease-in-out infinite; }
+@keyframes shine {
+  0%, 70% { transform: translateX(-60px) skewX(-20deg); }
+  100% { transform: translateX(60px) skewX(-20deg); }
+}
+.pop-in { animation: pop-in 420ms cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+@keyframes pop-in {
+  from { transform: scale(0.6); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hl-draw, .pen-draw path, .emblem-shine, .pop-in { animation: none !important; }
+  .pen-draw path { stroke-dashoffset: 0; }
 }
 
 .pb-nav { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
